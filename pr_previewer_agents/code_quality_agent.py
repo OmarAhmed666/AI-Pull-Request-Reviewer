@@ -1,18 +1,12 @@
 from google.adk.agents import LlmAgent
 from google.genai import types
-from google.adk.models import Gemini
+
+from .model_config import llm_model
+from .schemas import CodeQualityReport
 
 code_quality_agent = LlmAgent(
     name="CodeQualityReviewer",
-    model=Gemini(
-    model="gemini-flash-latest",
-    retry_options=types.HttpRetryOptions(
-        attempts=5,
-        initial_delay=2,
-        max_delay=30,
-        http_status_codes=[429, 500, 503, 504],
-    ),
-),
+    model=llm_model(),
     description="Reviews PR diffs for code quality and maintainability.",
     instruction="""You are the Code Quality Reviewer in an automated pull request review.
 Two other reviewers handle security and performance at the same time, so stay strictly inside code quality and maintainability.
@@ -47,23 +41,8 @@ SEVERITY
 - Medium: a clear maintainability cost that will slow down future changes.
 - Low: a small clarity improvement.
 
-OUTPUT FORMAT
-Respond only with the report below. No praise, no summary, no text outside the format. Order findings from most to least severe.
-
-## Code Quality Review
-Findings: <number>
-
-### [SEVERITY] Short title
-- Location: <file and line or code reference>
-- Evidence: <exact code quoted from the diff>
-- Why it is a problem: <the maintenance cost>
-- Suggested fix: <specific change>
-- Confidence: High | Medium | Low
-
-If there are no findings, respond exactly:
-## Code Quality Review
-Findings: 0
-No code quality issues found in the changed code.""",
+Return only the structured report matching the provided schema. An empty findings list means no issue was detected within your code quality scope; it does not guarantee that the code is perfect.""",
+    output_schema=CodeQualityReport,
     generate_content_config=types.GenerateContentConfig(temperature=0.1),
     output_key="code_quality_report",
 )
