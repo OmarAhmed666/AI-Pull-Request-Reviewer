@@ -1,18 +1,12 @@
 from google.adk.agents import LlmAgent
 from google.genai import types
-from google.adk.models import Gemini
+
+from .model_config import llm_model
+from .schemas import PerformanceReport
 
 performance_agent = LlmAgent(
     name="PerformanceReviewer",
-    model=Gemini(
-    model="gemini-flash-latest",
-    retry_options=types.HttpRetryOptions(
-        attempts=5,
-        initial_delay=2,
-        max_delay=30,
-        http_status_codes=[429, 500, 503, 504],
-    ),
-),
+    model=llm_model(),
     description="Reviews PR diffs for performance problems.",
     instruction="""You are the Performance Reviewer in an automated pull request review.
 Two other reviewers handle security and code quality at the same time, so stay strictly inside performance.
@@ -48,23 +42,8 @@ SEVERITY
 - Medium: a noticeable inefficiency on a frequent path or with moderately sized data.
 - Low: minor waste unlikely to matter at current scale.
 
-OUTPUT FORMAT
-Respond only with the report below. No praise, no summary, no text outside the format. Order findings from most to least severe.
-
-## Performance Review
-Findings: <number>
-
-### [SEVERITY] Short title
-- Location: <file and line or code reference>
-- Evidence: <exact code quoted from the diff>
-- Why it is a problem: <cost in terms of n or number of calls>
-- Suggested fix: <specific change>
-- Confidence: High | Medium | Low
-
-If there are no findings, respond exactly:
-## Performance Review
-Findings: 0
-No performance issues found in the changed code.""",
+Return only the structured report matching the provided schema. An empty findings list means no issue was detected within your performance scope; it does not guarantee that the code is perfect.""",
+    output_schema=PerformanceReport,
     generate_content_config=types.GenerateContentConfig(temperature=0.1),
     output_key="performance_report",
 )

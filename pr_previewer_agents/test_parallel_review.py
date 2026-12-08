@@ -1,0 +1,218 @@
+"""Offline tests: the LLM is replaced by a stub, so no quota is used.
+
+The package refuses to import without LLM_MODEL, so give it a placeholder:
+    PowerShell: $env:LLM_MODEL="test-model"; python -m unittest pr_previewer_agents.test_parallel_review -v
+"""
+
+import asyncio
+import logging
+import os
+import unittest
+import warnings
+from dataclasses import dataclass, field
+from unittest import mock
+
+from google.adk.models import BaseLlm, Gemini
+from google.adk.models.llm_response import LlmResponse
+from google.genai import errors, types
+from pydantic import ValidationError
+
+from pr_previewer_agents.agent import BranchGuard, describe_error, parallel_reviewers
+from pr_previewer_agents.code_quality_agent import code_quality_agent
+from pr_previewer_agents.execution import review_diff
+from pr_previewer_agents.model_config import llm_model, llm_model_id
+from pr_previewer_agents.performance_agent import performance_agent
+from pr_previewer_agents.schemas import (
+    AgentStatus,
+    CodeQualityReport,
+    ErrorCode,
+    PerformanceReport,
+    SecurityReport,
+)
+from pr_previewer_agents.security_agent import security_agent
+
+REVIEWERS = [security_agent, performance_agent, code_quality_agent]
+DIFF = "diff --git a/app.py b/app.py\n@@ -1 +1 @@\n-old()\n+new()\n"
+EMPTY_REPORT = '{"findings": []}'
+INVALID_REPORT = '{"findings": [{"title": "missing every other field"}]}'
+
+
+def quota_error() -> errors.ClientError:
+    return errors.ClientError(
+        429, {"error": {"code": 429, "message": "Resource exhausted", "status": "RESOURCE_EXHAUSTED"}}
+    )
+
+
+@dataclass
+class CallTracker:
+    all_started: asyncio.Event = field(default_factory=asyncio.Event)
+    calls: list[tuple[str, str]] = field(default_factory=list)
+
+
+class StubModel(BaseLlm):
+    """Fake LLM: waits until all three reviewers have called it, then answers or raises."""
+
+    reviewer: str
+    tracker: CallTracker
+    reply: str | Exception = EMPTY_REPORT
+
+    async def generate_content_async(self, llm_request, stream=False):
+        user_text = "\n".join(
+            part.text or ""
+            for content in llm_request.contents
+            if content.role == "user"
+            for part in content.parts
+        )
+        self.tracker.calls.append((self.reviewer, user_text))
+        if len(self.tracker.calls) == 3:
+            self.tracker.all_started.set()
+        await asyncio.wait_for(self.tracker.all_started.wait(), timeout=3)
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        yield LlmResponse(
+            content=types.Content(role="model", parts=[types.Part(text=self.reply)]),
+            turn_complete=True,
+        )
+
+
+class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
+    def use_stubs(self, *replies) -> CallTracker:
+        tracker = CallTracker()
+        originals = [agent.model for agent in REVIEWERS]
+        for agent, reply in zip(REVIEWERS, replies):
+            agent.model = StubModel(model="stub", reviewer=agent.name, tracker=tracker, reply=reply)
+        self.addCleanup(lambda: [setattr(a, "model", m) for a, m in zip(REVIEWERS, originals)])
+        return tracker
+
+    async def review(self):
+        logging.disable(logging.WARNING)  # expected failure tracebacks would clutter the output
+        self.addCleanup(logging.disable, logging.NOTSET)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            return await review_diff(DIFF)
+
+    # --- schemas and wiring ---
+
+    def test_scope_specific_report_schemas_validate_and_reject_other_scopes(self):
+        shared_finding = {
+            "file": "app.py",
+            "start_line": 4,
+            "end_line": 4,
+            "evidence": "dangerous_call(user_input)",
+            "severity": "medium",
+            "confidence": "high",
+            "title": "Example finding",
+            "explanation": "The changed code introduces a concrete issue.",
+            "suggestion": "Use a safer implementation.",
+        }
+        security = SecurityReport.model_validate(
+            {"findings": [{**shared_finding, "category": "unsafe_input"}]}
+        )
+        performance = PerformanceReport.model_validate(
+            {"findings": [{**shared_finding, "category": "io_in_loop"}]}
+        )
+        quality = CodeQualityReport.model_validate(
+            {"findings": [{**shared_finding, "category": "maintainability"}]}
+        )
+
+        self.assertEqual(security.findings[0].category.value, "unsafe_input")
+        self.assertEqual(performance.findings[0].category.value, "io_in_loop")
+        self.assertEqual(quality.findings[0].category.value, "maintainability")
+        for report_type in (SecurityReport, PerformanceReport, CodeQualityReport):
+            self.assertEqual(report_type.model_validate({"findings": []}).findings, [])
+
+        with self.assertRaises(ValidationError):
+            SecurityReport.model_validate(
+                {"findings": [{**shared_finding, "category": "io_in_loop"}]}
+            )
+
+    def test_each_reviewer_is_guarded_independent_and_has_its_own_schema_and_key(self):
+        expected = [
+            ("security_report", SecurityReport),
+            ("performance_report", PerformanceReport),
+            ("code_quality_report", CodeQualityReport),
+        ]
+        guards = parallel_reviewers.sub_agents
+        self.assertTrue(all(isinstance(guard, BranchGuard) for guard in guards))
+        self.assertEqual([guard.sub_agents for guard in guards], [[a] for a in REVIEWERS])
+        for agent, (output_key, schema) in zip(REVIEWERS, expected):
+            self.assertEqual(agent.output_key, output_key)
+            self.assertIs(agent.output_schema, schema)
+            self.assertEqual(agent.tools, [])
+            self.assertEqual(agent.sub_agents, [])
+
+    # --- parallel execution ---
+
+    async def test_three_agents_run_in_parallel_and_collect_valid_reports(self):
+        tracker = self.use_stubs(EMPTY_REPORT, EMPTY_REPORT, EMPTY_REPORT)
+
+        results = await self.review()
+
+        self.assertCountEqual([name for name, _ in tracker.calls], [a.name for a in REVIEWERS])
+        self.assertEqual({received for _, received in tracker.calls}, {DIFF})
+        self.assertEqual(list(results), ["security", "performance", "code_quality"])
+        for result, schema in zip(results.values(), (SecurityReport, PerformanceReport, CodeQualityReport)):
+            self.assertEqual(result.status, AgentStatus.OK)
+            self.assertIsInstance(result.report, schema)
+            self.assertEqual(result.report.findings, [])
+            self.assertIsNone(result.error)
+
+    async def test_one_failing_agent_does_not_hide_the_others(self):
+        self.use_stubs(quota_error(), INVALID_REPORT, EMPTY_REPORT)
+
+        results = await self.review()
+
+        security, performance, quality = results.values()
+        self.assertEqual(security.status, AgentStatus.ERROR)
+        self.assertEqual(security.error.code, ErrorCode.QUOTA_EXHAUSTED)
+        self.assertIsNone(security.report)
+        self.assertEqual(performance.status, AgentStatus.ERROR)
+        self.assertEqual(performance.error.code, ErrorCode.INVALID_OUTPUT)
+        self.assertEqual(quality.status, AgentStatus.OK)
+        self.assertIsInstance(quality.report, CodeQualityReport)
+
+    async def test_all_agents_failing_still_returns_three_entries(self):
+        self.use_stubs(RuntimeError("boom"), RuntimeError("boom"), RuntimeError("boom"))
+
+        results = await self.review()
+
+        self.assertEqual(len(results), 3)
+        for result in results.values():
+            self.assertEqual(result.status, AgentStatus.ERROR)
+            self.assertEqual(result.error.code, ErrorCode.INTERNAL_ERROR)
+            self.assertIn("boom", result.error.message)
+
+    # --- error mapping and model policy ---
+
+    def test_quota_errors_are_told_apart_from_other_api_errors(self):
+        server_error = errors.ServerError(
+            503, {"error": {"code": 503, "message": "Overloaded", "status": "UNAVAILABLE"}}
+        )
+        self.assertEqual(describe_error(quota_error())["code"], "quota_exhausted")
+        self.assertEqual(describe_error(server_error)["code"], "model_error")
+        self.assertIn("503", describe_error(server_error)["message"])
+
+    def test_llm_model_requires_an_explicit_pinned_id(self):
+        with mock.patch("pr_previewer_agents.model_config.load_dotenv"):
+            with mock.patch.dict(os.environ, {"LLM_MODEL": "  "}):
+                with self.assertRaisesRegex(RuntimeError, "not set"):
+                    llm_model_id()
+            with mock.patch.dict(os.environ, {"LLM_MODEL": "gemini-flash-latest"}):
+                with self.assertRaisesRegex(RuntimeError, "alias"):
+                    llm_model_id()
+            with mock.patch.dict(os.environ, {"LLM_MODEL": "some-pinned-model"}):
+                self.assertEqual(llm_model_id(), "some-pinned-model")
+
+    def test_model_retries_transient_errors_once_and_never_retries_429(self):
+        with mock.patch("pr_previewer_agents.model_config.load_dotenv"):
+            with mock.patch.dict(os.environ, {"LLM_MODEL": "some-pinned-model"}):
+                model = llm_model()
+        self.assertIsInstance(model, Gemini)
+        self.assertEqual(model.model, "some-pinned-model")
+        self.assertEqual(model.retry_options.attempts, 2)
+        self.assertNotIn(429, model.retry_options.http_status_codes)
+        self.assertIn(503, model.retry_options.http_status_codes)
+
+
+if __name__ == "__main__":
+    unittest.main()
