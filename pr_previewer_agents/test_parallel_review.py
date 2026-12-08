@@ -19,7 +19,8 @@ from pydantic import ValidationError
 
 from pr_previewer_agents.agent import BranchGuard, describe_error, parallel_reviewers
 from pr_previewer_agents.code_quality_agent import code_quality_agent
-from pr_previewer_agents.execution import review_diff
+from pr_previewer_agents.diff_format import number_diff_lines
+from pr_previewer_agents.execution import review_diff, review_diff_with_one_agent
 from pr_previewer_agents.model_config import llm_model, llm_model_id
 from pr_previewer_agents.performance_agent import performance_agent
 from pr_previewer_agents.schemas import (
@@ -45,12 +46,13 @@ def quota_error() -> errors.ClientError:
 
 @dataclass
 class CallTracker:
+    expected_calls: int = 3
     all_started: asyncio.Event = field(default_factory=asyncio.Event)
     calls: list[tuple[str, str]] = field(default_factory=list)
 
 
 class StubModel(BaseLlm):
-    """Fake LLM: waits until all three reviewers have called it, then answers or raises."""
+    """Fake LLM: waits until every expected reviewer has called it, then answers or raises."""
 
     reviewer: str
     tracker: CallTracker
@@ -64,7 +66,7 @@ class StubModel(BaseLlm):
             for part in content.parts
         )
         self.tracker.calls.append((self.reviewer, user_text))
-        if len(self.tracker.calls) == 3:
+        if len(self.tracker.calls) == self.tracker.expected_calls:
             self.tracker.all_started.set()
         await asyncio.wait_for(self.tracker.all_started.wait(), timeout=3)
         if isinstance(self.reply, Exception):
@@ -76,8 +78,8 @@ class StubModel(BaseLlm):
 
 
 class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
-    def use_stubs(self, *replies) -> CallTracker:
-        tracker = CallTracker()
+    def use_stubs(self, *replies, expected_calls: int = 3) -> CallTracker:
+        tracker = CallTracker(expected_calls=expected_calls)
         originals = [agent.model for agent in REVIEWERS]
         for agent, reply in zip(REVIEWERS, replies):
             agent.model = StubModel(model="stub", reviewer=agent.name, tracker=tracker, reply=reply)
@@ -149,7 +151,7 @@ class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
         results = await self.review()
 
         self.assertCountEqual([name for name, _ in tracker.calls], [a.name for a in REVIEWERS])
-        self.assertEqual({received for _, received in tracker.calls}, {DIFF})
+        self.assertEqual({received for _, received in tracker.calls}, {number_diff_lines(DIFF)})
         self.assertEqual(list(results), ["security", "performance", "code_quality"])
         for result, schema in zip(results.values(), (SecurityReport, PerformanceReport, CodeQualityReport)):
             self.assertEqual(result.status, AgentStatus.OK)
@@ -182,6 +184,21 @@ class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.error.code, ErrorCode.INTERNAL_ERROR)
             self.assertIn("boom", result.error.message)
 
+    async def test_one_agent_can_run_alone_for_evals(self):
+        tracker = self.use_stubs(EMPTY_REPORT, quota_error(), EMPTY_REPORT, expected_calls=1)
+        logging.disable(logging.WARNING)
+        self.addCleanup(logging.disable, logging.NOTSET)
+
+        security = await review_diff_with_one_agent("security", DIFF)
+        performance = await review_diff_with_one_agent("performance", DIFF)
+
+        self.assertEqual([name for name, _ in tracker.calls], ["SecurityReviewer", "PerformanceReviewer"])
+        self.assertEqual(security.status, AgentStatus.OK)
+        self.assertIsInstance(security.report, SecurityReport)
+        self.assertEqual(performance.error.code, ErrorCode.QUOTA_EXHAUSTED)
+        # The original reviewers stay attached to the parallel group.
+        self.assertIs(security_agent.parent_agent, parallel_reviewers.sub_agents[0])
+
     # --- error mapping and model policy ---
 
     def test_quota_errors_are_told_apart_from_other_api_errors(self):
@@ -212,6 +229,42 @@ class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(model.retry_options.attempts, 2)
         self.assertNotIn(429, model.retry_options.http_status_codes)
         self.assertIn(503, model.retry_options.http_status_codes)
+
+
+class DiffNumberingTests(unittest.TestCase):
+    def test_added_and_context_lines_get_new_file_numbers_and_removed_lines_none(self):
+        diff = (
+            "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n"
+            "@@ -4,3 +4,4 @@ def x():\n"
+            " def greet(name):\n-    return 'Hello'\n+    return 'Hello ' + name\n+    # done\n\n"
+            "@@ -20 +21 @@\n-old\n+new\n\\ No newline at end of file\n"
+        )
+        self.assertEqual(
+            number_diff_lines(diff).splitlines()[3:],
+            [
+                "@@ -4,3 +4,4 @@ def x():",
+                "    4 | def greet(name):",
+                "      |-    return 'Hello'",
+                "    5 |+    return 'Hello ' + name",
+                "    6 |+    # done",
+                "    7 |",
+                "@@ -20 +21 @@",
+                "      |-old",
+                "   21 |+new",
+                "\\ No newline at end of file",
+            ],
+        )
+
+    def test_file_headers_are_never_numbered_even_after_a_hunk(self):
+        diff = (
+            "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+            "--- a/b.py\n+++ b/b.py\n@@ -0,0 +1,2 @@\n+--- looks like a header\n++++ also code\n"
+        )
+        lines = number_diff_lines(diff).splitlines()
+        self.assertIn("--- a/b.py", lines)
+        self.assertIn("+++ b/b.py", lines)
+        self.assertIn("    1 |+--- looks like a header", lines)
+        self.assertIn("    2 |++++ also code", lines)
 
 
 if __name__ == "__main__":

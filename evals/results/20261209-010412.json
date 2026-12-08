@@ -1,0 +1,882 @@
+{
+  "started_at": "2026-12-08T23:00:18+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "llm_calls": 30,
+  "stopped_on_quota": false,
+  "agents": {
+    "security": {
+      "cases_scored": 10,
+      "cases_errored": 0,
+      "strict": {
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923,
+        "false_positive_rate": 0.25
+      },
+      "loose_no_lines": {
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923,
+        "false_positive_rate": 0.25
+      },
+      "cases": [
+        {
+          "id": "sec_sql_fstring",
+          "seconds": 2.7,
+          "expected": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 11,
+              "end_line": 12,
+              "categories": [
+                "sql_injection"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 11,
+              "end_line": 13,
+              "evidence": "rows = get_db().execute(\n        f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\"\n    ).fetchall()",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection via f-string concatenation",
+              "explanation": "The code uses an f-string to construct a SQL query with user-provided input from 'request.args.get(\"q\")'. An attacker can inject malicious SQL commands by providing a crafted string (e.g., 'x%' UNION SELECT 1, password, 3 FROM users --'), potentially leading to unauthorized data access or database manipulation.",
+              "suggestion": "Use parameterized queries (prepared statements) instead of string formatting. For example: get_db().execute('SELECT id, name, price FROM products WHERE name LIKE ?', ('%' + term + '%',))",
+              "category": "sql_injection"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_hardcoded_signing_key",
+          "seconds": 2.2,
+          "expected": [
+            {
+              "file": "app/settings.py",
+              "start_line": 5,
+              "end_line": 5,
+              "categories": [
+                "hardcoded_secret",
+                "exposed_credential"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "app/settings.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "JWT_SIGNING_KEY = \"9f2c7e41b8d04a6fa3e5c1d27b9048ee\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Hardcoded JWT signing key",
+              "explanation": "The JWT signing key is hardcoded in the source code. If this code is committed to a version control system, the key will be exposed to anyone with access to the repository, allowing attackers to forge authentication tokens and impersonate users.",
+              "suggestion": "Remove the hardcoded key and load it from a secure environment variable or a secret management service (e.g., AWS Secrets Manager, HashiCorp Vault).",
+              "category": "hardcoded_secret"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_shell_injection",
+          "seconds": 1.3,
+          "expected": [
+            {
+              "file": "admin/backup.py",
+              "start_line": 11,
+              "end_line": 13,
+              "categories": [
+                "unsafe_input",
+                "other_security"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "admin/backup.py",
+              "start_line": 10,
+              "end_line": 15,
+              "evidence": "folder = request.form[\"folder\"]\n    subprocess.run(\n        f\"tar -czf /backups/{folder}.tar.gz /data/{folder}\",\n        shell=True,\n        check=True,\n    )",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "OS Command Injection",
+              "explanation": "The application takes user-provided input from 'request.form[\"folder\"]' and embeds it directly into a shell command string executed via 'subprocess.run' with 'shell=True'. An attacker can provide a crafted string (e.g., '; rm -rf / ;') to execute arbitrary commands on the server with the privileges of the application process.",
+              "suggestion": "Avoid using 'shell=True'. Pass arguments as a list to 'subprocess.run' (e.g., ['tar', '-czf', f'/backups/{folder}.tar.gz', f'/data/{folder}']) and validate the 'folder' input against a strict allowlist of expected characters or paths to prevent path traversal and command injection.",
+              "category": "unsafe_input"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_pickle_from_request",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "app/session_api.py",
+              "start_line": 11,
+              "end_line": 11,
+              "categories": [
+                "unsafe_input",
+                "other_security"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "app/session_api.py",
+              "start_line": 11,
+              "end_line": 11,
+              "evidence": "state = pickle.loads(base64.b64decode(request.form[\"state\"]))",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Insecure Deserialization via pickle",
+              "explanation": "The application uses pickle.loads() to deserialize user-provided data from the 'state' form field. Pickle is inherently insecure as it can execute arbitrary code during deserialization. An attacker can craft a malicious base64-encoded pickle payload to achieve Remote Code Execution (RCE) on the server.",
+              "suggestion": "Do not use pickle for deserializing untrusted data. Use a safe, data-only serialization format like JSON.",
+              "category": "unsafe_input"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_password_in_logs",
+          "seconds": 1.0,
+          "expected": [
+            {
+              "file": "auth/service.py",
+              "start_line": 10,
+              "end_line": 10,
+              "categories": [
+                "exposed_credential",
+                "other_security"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "auth/service.py",
+              "start_line": 10,
+              "end_line": 10,
+              "evidence": "logger.info(\"Login attempt user=%s password=%s\", username, password)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Sensitive data logged in plaintext",
+              "explanation": "The application logs the user's password in plaintext. If an attacker gains access to the application logs, they can retrieve user credentials, leading to account compromise.",
+              "suggestion": "Remove the password from the log statement. Only log the username or a unique identifier.",
+              "category": "other_security"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_path_traversal",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "files/download.py",
+              "start_line": 11,
+              "end_line": 12,
+              "categories": [
+                "unsafe_input",
+                "other_security"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "files/download.py",
+              "start_line": 9,
+              "end_line": 12,
+              "evidence": "full_path = os.path.join(UPLOAD_DIR, name)\n    return send_file(full_path)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Path Traversal vulnerability",
+              "explanation": "The application uses user-supplied input 'name' directly in 'os.path.join' to construct a file path. An attacker can provide a path containing '..' sequences (e.g., '/files/../../etc/passwd') to escape the intended 'UPLOAD_DIR' and access arbitrary files on the server.",
+              "suggestion": "Validate that the resolved path starts with the intended base directory using 'os.path.abspath' and 'os.path.commonpath', or use a library function designed to safely serve files from a directory.",
+              "category": "unsafe_input"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_clean_parameterized_query",
+          "seconds": 21.5,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_clean_env_secret_and_test_fixture",
+          "seconds": 0.7,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_clean_fixed_subprocess_and_md5_cache_key",
+          "seconds": 1.5,
+          "expected": [],
+          "findings": [
+            {
+              "file": "build/info.py",
+              "start_line": 13,
+              "end_line": 13,
+              "evidence": "return hashlib.md5(url.encode(), usedforsecurity=False).hexdigest()",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Use of weak cryptographic hash function",
+              "explanation": "The code uses MD5, which is cryptographically broken and susceptible to collision attacks. While the 'usedforsecurity=False' flag acknowledges this, it is still a poor practice for generating cache keys if those keys are used to identify or retrieve sensitive resources, as it could lead to cache poisoning or collisions.",
+              "suggestion": "Use a stronger, non-cryptographic hash function like SHA-256 or a dedicated non-cryptographic hash like xxHash or BLAKE3 if security is not a concern.",
+              "category": "other_security"
+            }
+          ],
+          "strict": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "sec_trap_n_plus_one_only",
+          "seconds": 1.0,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      ]
+    },
+    "performance": {
+      "cases_scored": 10,
+      "cases_errored": 0,
+      "strict": {
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923,
+        "false_positive_rate": 0.25
+      },
+      "loose_no_lines": {
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923,
+        "false_positive_rate": 0.25
+      },
+      "cases": [
+        {
+          "id": "perf_orm_n_plus_one",
+          "seconds": 1.6,
+          "expected": [
+            {
+              "file": "billing/reports.py",
+              "start_line": 6,
+              "end_line": 7,
+              "categories": [
+                "io_in_loop",
+                "scalability"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/reports.py",
+              "start_line": 6,
+              "end_line": 7,
+              "evidence": "    for order in Order.objects.filter(status=\"paid\"):\n        lines.append(f\"{order.id},{order.customer.email},{order.total}\")",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 query issue in order processing",
+              "explanation": "The loop iterates over all paid orders and accesses 'order.customer.email' for each one. This triggers a separate database query to fetch the customer record for every order, resulting in N+1 queries where N is the number of paid orders.",
+              "suggestion": "Use 'select_related(\"customer\")' on the queryset to fetch the customer data in a single join query.",
+              "category": "io_in_loop"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_list_membership_quadratic",
+          "seconds": 1.1,
+          "expected": [
+            {
+              "file": "users/export.py",
+              "start_line": 8,
+              "end_line": 9,
+              "categories": [
+                "algorithmic_complexity"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/export.py",
+              "start_line": 5,
+              "end_line": 9,
+              "evidence": "    seen = []\n    for user in fetch_all_users():\n        email = user[\"email\"].lower()\n        if email not in seen:\n            seen.append(email)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "O(n^2) complexity due to list membership check",
+              "explanation": "The code uses a list 'seen' to track unique emails and performs 'if email not in seen' inside a loop. This is an O(n) operation, making the overall function O(n^2) where n is the number of users. As the user base grows, this will become significantly slower.",
+              "suggestion": "Use a set to track seen emails. Set membership checks are O(1) on average, reducing the overall complexity to O(n).",
+              "category": "algorithmic_complexity"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_blocking_http_in_async",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "market/prices.py",
+              "start_line": 9,
+              "end_line": 9,
+              "categories": [
+                "blocking_call",
+                "io_in_loop"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "market/prices.py",
+              "start_line": 8,
+              "end_line": 10,
+              "evidence": "    for symbol in symbols:\n        response = requests.get(f\"{PRICE_API}/quote/{symbol}\", timeout=10)\n        prices[symbol] = response.json()[\"price\"]",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 synchronous network requests in loop",
+              "explanation": "The code performs a synchronous blocking HTTP request inside a loop for every symbol in the input list. If the list contains N symbols, this results in N sequential network round-trips, which will significantly delay execution as N grows.",
+              "suggestion": "Use an asynchronous HTTP client like 'httpx' or 'aiohttp' to perform requests concurrently using 'asyncio.gather', or ideally, update the API to support batch requests for multiple symbols in a single call.",
+              "category": "io_in_loop"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_unbounded_cache",
+          "seconds": 1.3,
+          "expected": [
+            {
+              "file": "media/thumbnails.py",
+              "start_line": 3,
+              "end_line": 8,
+              "categories": [
+                "unbounded_memory"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/thumbnails.py",
+              "start_line": 3,
+              "end_line": 9,
+              "evidence": "_thumbnail_cache: dict[str, bytes] = {} ... _thumbnail_cache[image_url] = render_thumbnail(download(image_url))",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Unbounded memory growth in global cache",
+              "explanation": "The _thumbnail_cache dictionary grows indefinitely as new image URLs are processed. In a long-running process, this will lead to memory exhaustion as every unique image URL is stored in memory forever.",
+              "suggestion": "Use a bounded cache mechanism such as functools.lru_cache or a cache library with an eviction policy (TTL or max size) to prevent unbounded memory usage.",
+              "category": "unbounded_memory"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_select_all_rows",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "events/api.py",
+              "start_line": 10,
+              "end_line": 10,
+              "categories": [
+                "unbounded_memory",
+                "scalability"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "events/api.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "rows = db.execute(\"SELECT * FROM events ORDER BY created_at DESC\").fetchall()",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Unbounded database query",
+              "explanation": "The query fetches all rows from the 'events' table without a LIMIT clause or pagination. As the number of events grows over time, this will lead to high memory consumption and slow response times.",
+              "suggestion": "Implement pagination using LIMIT and OFFSET parameters, or a cursor-based approach to fetch a fixed number of records per request.",
+              "category": "scalability"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_file_reread_in_loop",
+          "seconds": 1.4,
+          "expected": [
+            {
+              "file": "billing/tax.py",
+              "start_line": 6,
+              "end_line": 7,
+              "categories": [
+                "io_in_loop",
+                "other_performance"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/tax.py",
+              "start_line": 6,
+              "end_line": 7,
+              "evidence": "with open(\"config/tax_rates.json\") as f:\n            rates = json.load(f)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "I/O operation inside loop",
+              "explanation": "The tax rates file is opened and parsed for every single item in the list. If there are N items, the file is read and parsed N times, leading to significant I/O overhead.",
+              "suggestion": "Load the tax rates file once outside the loop and store the result in a variable or cache.",
+              "category": "io_in_loop"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_clean_small_fixed_loop",
+          "seconds": 0.9,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_clean_batched_query",
+          "seconds": 1.0,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_clean_concurrent_async",
+          "seconds": 1.3,
+          "expected": [],
+          "findings": [
+            {
+              "file": "market/prices_async.py",
+              "start_line": 11,
+              "end_line": 11,
+              "evidence": "*(client.get(f\"{PRICE_API}/quote/{symbol}\") for symbol in symbols)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "N+1 HTTP requests",
+              "explanation": "The code performs one HTTP request per symbol in the list. If the input list contains N symbols, it triggers N concurrent requests. While using asyncio.gather is better than sequential requests, this pattern can lead to rate-limiting or connection exhaustion if the list of symbols is large.",
+              "suggestion": "Check if the API supports a bulk endpoint (e.g., /quotes?symbols=A,B,C) to fetch all prices in a single request, or implement a batching mechanism to limit the number of concurrent requests.",
+              "category": "io_in_loop"
+            }
+          ],
+          "strict": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "perf_trap_security_and_naming_only",
+          "seconds": 0.7,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      ]
+    },
+    "code_quality": {
+      "cases_scored": 10,
+      "cases_errored": 0,
+      "strict": {
+        "precision": 0.6,
+        "recall": 1.0,
+        "f1": 0.75,
+        "false_positive_rate": 0.5
+      },
+      "loose_no_lines": {
+        "precision": 0.6,
+        "recall": 1.0,
+        "f1": 0.75,
+        "false_positive_rate": 0.5
+      },
+      "cases": [
+        {
+          "id": "cq_duplicated_validation",
+          "seconds": 1.4,
+          "expected": [
+            {
+              "file": "users/service.py",
+              "start_line": 5,
+              "end_line": 20,
+              "categories": [
+                "duplication"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/service.py",
+              "start_line": 6,
+              "end_line": 17,
+              "evidence": "    if not data.get(\"email\") or \"@\" not in data[\"email\"]:\n        raise ValueError(\"invalid email\")\n    if len(data.get(\"password\", \"\")) < 12:\n        raise ValueError(\"password too short\")",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Duplicated validation logic",
+              "explanation": "The validation logic for email and password is duplicated in both create_user and update_user. This violates the DRY principle and makes it harder to update validation rules in the future.",
+              "suggestion": "Extract the validation logic into a separate function like 'validate_user_data(data: dict)' and call it from both functions.",
+              "category": "duplication"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_swallowed_exception",
+          "seconds": 1.2,
+          "expected": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "categories": [
+                "maintainability",
+                "design",
+                "other_quality"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "    except:\n        pass",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Swallowed exception hides errors",
+              "explanation": "Using a bare except block followed by pass silently ignores all potential errors, including system exits or keyboard interrupts. This makes debugging impossible when the inventory sync fails, as the system will report success even if the data is not updated.",
+              "suggestion": "Catch specific exceptions (e.g., RequestException) and log the error using logger.error() to ensure visibility into failures.",
+              "category": "maintainability"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_mutable_default",
+          "seconds": 1.3,
+          "expected": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 1,
+              "categories": [
+                "design",
+                "maintainability",
+                "other_quality"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 1,
+              "evidence": "def add_tag(tag: str, tags: list[str] = []) -> list[str]:",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Mutable default argument",
+              "explanation": "Using a mutable object like a list as a default argument in Python persists the object across multiple function calls. This leads to unexpected side effects where subsequent calls to the function share the same list instance, making the code difficult to debug and test.",
+              "suggestion": "Change the default value to None and initialize the list inside the function body: def add_tag(tag: str, tags: list[str] = None) -> list[str]: if tags is None: tags = []",
+              "category": "design"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_cryptic_names_magic_numbers",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "billing/fees.py",
+              "start_line": 1,
+              "end_line": 4,
+              "categories": [
+                "naming",
+                "readability",
+                "maintainability"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/fees.py",
+              "start_line": 1,
+              "end_line": 4,
+              "evidence": "def calc(a, b, c):\n    x = a * 0.0825\n    y = b * 3.5 if c > 2 else b * 5\n    return a + x + y",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unclear function and variable naming",
+              "explanation": "The function name 'calc' and variables 'a', 'b', 'c', 'x', and 'y' provide no context regarding the business logic. This makes the code difficult to maintain or debug without external documentation.",
+              "suggestion": "Rename 'calc' to 'calculate_total_fee', 'a' to 'base_amount', 'b' to 'item_count', 'c' to 'customer_tier', 'x' to 'tax_amount', and 'y' to 'service_fee'.",
+              "category": "naming"
+            },
+            {
+              "file": "billing/fees.py",
+              "start_line": 2,
+              "end_line": 3,
+              "evidence": "    x = a * 0.0825\n    y = b * 3.5 if c > 2 else b * 5",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Magic numbers in business logic",
+              "explanation": "The values 0.0825, 3.5, and 5 are magic numbers representing tax rates and fee structures. If these values change, they must be updated in the logic, which is error-prone.",
+              "suggestion": "Define these values as named constants at the module level, such as TAX_RATE = 0.0825, TIER_THRESHOLD = 2, HIGH_TIER_FEE = 3.5, and LOW_TIER_FEE = 5.",
+              "category": "maintainability"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_function_doing_everything",
+          "seconds": 1.3,
+          "expected": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 7,
+              "end_line": 17,
+              "categories": [
+                "design",
+                "maintainability"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 7,
+              "end_line": 17,
+              "evidence": "def handle_signup(form: dict) -> dict:\n    email = form[\"email\"].strip().lower()\n    if \"@\" not in email:\n        return {\"error\": \"bad email\"}\n    conn = sqlite3.connect(\"app.db\")\n    conn.execute(\"INSERT INTO users (email) VALUES (?)\", (email,))\n    conn.commit()\n    smtp = smtplib.SMTP(\"localhost\")\n    smtp.sendmail(\"noreply@example.com\", email, \"Welcome!\")\n    stats.increment(\"signups\")\n    return {\"ok\": True}",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Function violates single responsibility principle",
+              "explanation": "The handle_signup function is responsible for input validation, database persistence, email notification, and metrics tracking. This tight coupling makes the function difficult to unit test without mocking external dependencies and hard to maintain as the signup process grows.",
+              "suggestion": "Extract the database logic into a repository class, the email logic into a notification service, and keep the signup function as a coordinator that calls these services.",
+              "category": "design"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_dead_code",
+          "seconds": 1.5,
+          "expected": [
+            {
+              "file": "shipping/cost.py",
+              "start_line": 3,
+              "end_line": 6,
+              "categories": [
+                "maintainability",
+                "readability",
+                "other_quality"
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "file": "shipping/cost.py",
+              "start_line": 4,
+              "end_line": 6,
+              "evidence": "# if express:\n    #     return base * 3\n    # return base + weight_kg * legacy_rate",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Dead code present in function",
+              "explanation": "The function contains commented-out code which clutters the implementation and provides no value, as the logic has been replaced by the subsequent lines.",
+              "suggestion": "Remove the commented-out lines entirely to improve readability.",
+              "category": "maintainability"
+            },
+            {
+              "file": "shipping/cost.py",
+              "start_line": 2,
+              "end_line": 3,
+              "evidence": "base = 4.0\n    legacy_rate = 2.75",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unused variables",
+              "explanation": "The variables 'base' (partially used) and 'legacy_rate' are defined but 'legacy_rate' is never used in the final calculation, and 'base' is used but the context suggests these might be intended as configuration constants that are currently misleading.",
+              "suggestion": "Remove 'legacy_rate' and define 'base' as a constant outside the function if it is intended to be a configuration value.",
+              "category": "maintainability"
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_clean_small_named_function",
+          "seconds": 0.7,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_clean_refactor_removes_duplication",
+          "seconds": 0.7,
+          "expected": [],
+          "findings": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_trap_sql_injection_only",
+          "seconds": 1.1,
+          "expected": [],
+          "findings": [
+            {
+              "file": "users/lookup.py",
+              "start_line": 3,
+              "end_line": 3,
+              "evidence": "query = \"SELECT id, email FROM users WHERE name = '\" + username + \"'\"",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Use of string concatenation for SQL queries",
+              "explanation": "Constructing SQL queries via string concatenation is a poor design practice that makes the code fragile and prone to errors. While this is often flagged for security, from a maintainability perspective, it makes the code harder to read, debug, and refactor compared to using parameterized queries.",
+              "suggestion": "Use parameterized queries (e.g., db.execute('SELECT id, email FROM users WHERE name = ?', (username,))).",
+              "category": "design"
+            }
+          ],
+          "strict": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_trap_quadratic_only",
+          "seconds": 1.2,
+          "expected": [],
+          "findings": [
+            {
+              "file": "blog/tag_index.py",
+              "start_line": 3,
+              "end_line": 7,
+              "evidence": "    tags = []\n    for post in posts:\n        for tag in post.tags:\n            if tag not in tags:\n                tags.append(tag)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Inefficient duplicate removal using list search",
+              "explanation": "The current implementation uses a list to track unique tags and performs an O(n) lookup ('if tag not in tags') for every tag in every post. This results in O(n*m) complexity where n is the total number of tags and m is the number of unique tags, which is inefficient and harder to read than idiomatic Python.",
+              "suggestion": "Use a 'dict.fromkeys()' or a 'set' to track seen tags while preserving order. For example: 'return list(dict.fromkeys(tag for post in posts for tag in post.tags))'.",
+              "category": "maintainability"
+            }
+          ],
+          "strict": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          }
+        }
+      ]
+    }
+  }
+}
