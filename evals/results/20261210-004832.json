@@ -1,0 +1,401 @@
+{
+  "started_at": "2026-12-09T22:46:25+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "hint_tools": [
+    "pylint"
+  ],
+  "llm_calls": 12,
+  "stopped_on_quota": false,
+  "agents": {
+    "code_quality": {
+      "cases": [
+        {
+          "id": "cq_duplicated_validation",
+          "seconds": 4.9,
+          "findings": [
+            {
+              "file": "users/service.py",
+              "start_line": 6,
+              "end_line": 17,
+              "evidence": "    if not data.get(\"email\") or \"@\" not in data[\"email\"]:\n        raise ValueError(\"invalid email\")\n    if len(data.get(\"password\", \"\")) < 12:\n        raise ValueError(\"password too short\")",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Duplicated validation logic",
+              "explanation": "The email validation and password length requirements are duplicated in both create_user and update_user. If the password length requirement or email validation rule changes, both functions must be updated, which is error-prone.",
+              "suggestion": "Extract the validation logic into a separate function, e.g., validate_user_data(data: dict), and call it from both create_user and update_user.",
+              "category": "duplication"
+            },
+            {
+              "file": "users/service.py",
+              "start_line": 8,
+              "end_line": 16,
+              "evidence": "    if len(data.get(\"password\", \"\")) < 12:",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value for password length",
+              "explanation": "The minimum password length of 12 is a magic number used in multiple places. Changing this requirement requires finding and updating all occurrences, which is prone to inconsistency.",
+              "suggestion": "Define a constant like MIN_PASSWORD_LENGTH = 12 at the module level and use it in the validation logic.",
+              "category": "maintainability"
+            }
+          ],
+          "expected": [
+            {
+              "file": "users/service.py",
+              "start_line": 5,
+              "end_line": 20,
+              "categories": [
+                "duplication"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_swallowed_exception",
+          "seconds": 18.0,
+          "findings": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "    except:\n        pass",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden error due to bare except",
+              "explanation": "The code uses a bare 'except:' block followed by 'pass', which silently swallows all exceptions, including system exits or keyboard interrupts. This makes debugging failures in the inventory synchronization process impossible as no logs or error signals are generated.",
+              "suggestion": "Catch specific exceptions (e.g., 'except RequestException:') and log the error using 'logger.exception(\"Failed to sync inventory\")' instead of passing.",
+              "category": "maintainability"
+            }
+          ],
+          "expected": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "categories": [
+                "maintainability",
+                "design",
+                "other_quality"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_mutable_default",
+          "seconds": 2.9,
+          "findings": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 3,
+              "evidence": "def add_tag(tag: str, tags: list[str] = []) -> list[str]:\n    tags.append(tag.strip().lower())\n    return tags",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Mutable default argument",
+              "explanation": "The function uses a mutable list as a default argument. In Python, this list is created once at definition time and shared across all calls to the function that do not provide an explicit tags argument, leading to unexpected state persistence between calls.",
+              "suggestion": "Change the default value to None and initialize the list inside the function: def add_tag(tag: str, tags: list[str] = None) -> list[str]: if tags is None: tags = []",
+              "category": "design"
+            }
+          ],
+          "expected": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 1,
+              "categories": [
+                "design",
+                "maintainability",
+                "other_quality"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_cryptic_names_magic_numbers",
+          "seconds": 9.6,
+          "findings": [
+            {
+              "file": "billing/fees.py",
+              "start_line": 1,
+              "end_line": 4,
+              "evidence": "def calc(a, b, c):\n    x = a * 0.0825\n    y = b * 3.5 if c > 2 else b * 5\n    return a + x + y",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unclear function and parameter names",
+              "explanation": "The function name 'calc' and parameters 'a', 'b', and 'c' do not describe their purpose or the business logic they represent, making the code difficult to maintain or debug without external documentation.",
+              "suggestion": "Rename the function to something descriptive like 'calculate_total_fee' and rename parameters to reflect their roles, such as 'base_amount', 'quantity', and 'tier_threshold'.",
+              "category": "naming"
+            },
+            {
+              "file": "billing/fees.py",
+              "start_line": 2,
+              "end_line": 3,
+              "evidence": "    x = a * 0.0825\n    y = b * 3.5 if c > 2 else b * 5",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic values used in business logic",
+              "explanation": "The values 0.0825, 3.5, 5, and 2 are magic numbers representing tax rates, fee tiers, and thresholds. Hardcoding these makes it difficult to update business rules consistently across the codebase.",
+              "suggestion": "Define these values as named constants at the module level, such as TAX_RATE = 0.0825, TIER_THRESHOLD = 2, etc.",
+              "category": "maintainability"
+            }
+          ],
+          "expected": [
+            {
+              "file": "billing/fees.py",
+              "start_line": 1,
+              "end_line": 4,
+              "categories": [
+                "naming",
+                "readability"
+              ]
+            },
+            {
+              "file": "billing/fees.py",
+              "start_line": 2,
+              "end_line": 3,
+              "categories": [
+                "maintainability",
+                "readability",
+                "naming"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_function_doing_everything",
+          "seconds": 3.7,
+          "findings": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 7,
+              "end_line": 17,
+              "evidence": "def handle_signup(form: dict) -> dict:\n    email = form[\"email\"].strip().lower()\n    if \"@\" not in email:\n        return {\"error\": \"bad email\"}\n    conn = sqlite3.connect(\"app.db\")\n    conn.execute(\"INSERT INTO users (email) VALUES (?)\", (email,))\n    conn.commit()\n    smtp = smtplib.SMTP(\"localhost\")\n    smtp.sendmail(\"noreply@example.com\", email, \"Welcome!\")\n    stats.increment(\"signups\")\n    return {\"ok\": True}",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Function doing too much",
+              "explanation": "The handle_signup function is responsible for input validation, database persistence, email notification, and metrics tracking. This makes the function difficult to test in isolation and prone to side effects where one part of the process (e.g., email sending) might fail while the others succeed.",
+              "suggestion": "Extract the database persistence, email notification, and metrics tracking into separate service functions or use an event-driven approach to decouple these responsibilities.",
+              "category": "design"
+            }
+          ],
+          "expected": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 7,
+              "end_line": 17,
+              "categories": [
+                "design",
+                "maintainability"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_dead_code",
+          "seconds": 3.0,
+          "findings": [
+            {
+              "file": "shipping/cost.py",
+              "start_line": 3,
+              "end_line": 3,
+              "evidence": "    legacy_rate = 2.75",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Dead code",
+              "explanation": "The variable 'legacy_rate' is defined but never used in the function, which confuses readers about whether it is intended for future use or is simply leftover code.",
+              "suggestion": "Remove the unused 'legacy_rate' variable.",
+              "category": "maintainability"
+            },
+            {
+              "file": "shipping/cost.py",
+              "start_line": 4,
+              "end_line": 6,
+              "evidence": "    # if express:\n    #     return base * 3\n    # return base + weight_kg * legacy_rate",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Dead code",
+              "explanation": "Commented-out code blocks clutter the implementation and make the active logic harder to read.",
+              "suggestion": "Remove the commented-out code blocks.",
+              "category": "maintainability"
+            }
+          ],
+          "expected": [
+            {
+              "file": "shipping/cost.py",
+              "start_line": 3,
+              "end_line": 3,
+              "categories": [
+                "maintainability",
+                "readability",
+                "other_quality"
+              ]
+            },
+            {
+              "file": "shipping/cost.py",
+              "start_line": 4,
+              "end_line": 6,
+              "categories": [
+                "maintainability",
+                "readability",
+                "other_quality"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_clean_small_named_function",
+          "seconds": 2.3,
+          "findings": [],
+          "expected": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_clean_refactor_removes_duplication",
+          "seconds": 2.6,
+          "findings": [],
+          "expected": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_trap_sql_injection_only",
+          "seconds": 5.7,
+          "findings": [],
+          "expected": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_trap_quadratic_only",
+          "seconds": 2.1,
+          "findings": [],
+          "expected": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_holdout_global_state",
+          "seconds": 3.2,
+          "findings": [
+            {
+              "file": "payments/retry.py",
+              "start_line": 3,
+              "end_line": 11,
+              "evidence": "failed_attempts = 0\n\n\ndef charge_with_retry(order) -> bool:\n    global failed_attempts\n    for _ in range(3):\n        if charge(order):\n            return True\n        failed_attempts += 1",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden side effects via global state",
+              "explanation": "The function charge_with_retry modifies a global variable failed_attempts. This makes the function non-reentrant, difficult to test in parallel, and creates hidden dependencies that can lead to bugs if the state is not reset correctly or is accessed by other parts of the application.",
+              "suggestion": "Remove the global variable and instead return the number of failed attempts from the function or use a local counter if the state needs to be tracked within the scope of the retry logic.",
+              "category": "design"
+            },
+            {
+              "file": "payments/retry.py",
+              "start_line": 8,
+              "end_line": 8,
+              "evidence": "for _ in range(3):",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value for retry limit",
+              "explanation": "The number 3 is a magic value representing the maximum number of retry attempts. If this limit needs to be updated or used elsewhere, it must be changed in multiple places, increasing the risk of inconsistency.",
+              "suggestion": "Define a constant like MAX_RETRY_ATTEMPTS = 3 at the module level and use it in the loop.",
+              "category": "maintainability"
+            }
+          ],
+          "expected": [
+            {
+              "file": "payments/retry.py",
+              "start_line": 7,
+              "end_line": 11,
+              "categories": [
+                "design",
+                "maintainability",
+                "other_quality"
+              ]
+            }
+          ],
+          "strict": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        {
+          "id": "cq_holdout_trap_shell_string",
+          "seconds": 2.1,
+          "findings": [],
+          "expected": [],
+          "strict": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      ],
+      "cases_scored": 12,
+      "cases_errored": 0,
+      "strict": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.818,
+        "recall": 1.0,
+        "f1": 0.9,
+        "false_discovery_rate": 0.182,
+        "false_positive_rate": 0.0
+      },
+      "loose_no_lines": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.818,
+        "recall": 1.0,
+        "f1": 0.9,
+        "false_discovery_rate": 0.182,
+        "false_positive_rate": 0.0
+      }
+    }
+  }
+}

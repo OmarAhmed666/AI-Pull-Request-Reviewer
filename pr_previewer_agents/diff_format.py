@@ -23,6 +23,8 @@ def number_diff_lines(diff: str) -> str:
     new_line = old_left = new_left = 0
 
     for line in diff.splitlines():
+        if line.startswith("diff --git "):  # never hunk content; recovers from a miscounted header
+            old_left = new_left = 0
         in_hunk = old_left > 0 or new_left > 0
         header = HUNK_HEADER.match(line)
         if header:

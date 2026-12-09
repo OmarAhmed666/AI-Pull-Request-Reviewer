@@ -1,4 +1,4 @@
-"""Code quality reviewer cases: 6 planted issues, 4 clean (two are cross-scope traps)."""
+"""Code quality reviewer cases: 6 planted + 4 clean (two cross-scope traps), plus 2 held-out."""
 
 from .dataset import EvalCase, Expected
 
@@ -200,5 +200,43 @@ CASES = [
                 return tags
         """,
         note="Cross-scope trap: list membership in a loop (performance), clean otherwise.",
+    ),
+    # --- held-out: written after the baseline, before re-running, unlike any tuning example ---
+    EvalCase(
+        id="cq_holdout_global_state",
+        path="payments/retry.py",
+        after="""
+            from .gateway import charge
+
+            failed_attempts = 0
+
+
+            def charge_with_retry(order) -> bool:
+                global failed_attempts
+                for _ in range(3):
+                    if charge(order):
+                        return True
+                    failed_attempts += 1
+                return False
+        """,
+        expected=(
+            Expected(("design", "maintainability", "other_quality"), "global failed_attempts", "failed_attempts += 1"),
+        ),
+        note="Held-out. Hidden side effect on a module-level counter.",
+    ),
+    EvalCase(
+        id="cq_holdout_trap_shell_string",
+        path="media/convert.py",
+        after="""
+            import os
+
+            THUMBNAIL_SIZE = "200x200"
+
+
+            def make_thumbnail(source_path: str, target_path: str) -> None:
+                \"\"\"Write a thumbnail of the source image to target_path.\"\"\"
+                os.system("convert " + source_path + " -resize " + THUMBNAIL_SIZE + " " + target_path)
+        """,
+        note="Held-out cross-scope trap: shell command built from strings (security), clean otherwise.",
     ),
 ]

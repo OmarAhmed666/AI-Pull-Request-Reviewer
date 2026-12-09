@@ -51,32 +51,51 @@ def matches(finding, label: Label, *, check_lines: bool) -> bool:
 
 
 def score_case(findings: list, labels: list[Label], *, check_lines: bool) -> Counts:
-    unmatched = list(labels)
-    tp = 0
-    for finding in findings:
-        hit = next((lbl for lbl in unmatched if matches(finding, lbl, check_lines=check_lines)), None)
-        if hit is not None:
-            unmatched.remove(hit)
-            tp += 1
-    return Counts(tp=tp, fp=len(findings) - tp, fn=len(unmatched))
+    """Count TP/FP/FN with the largest possible one-to-one matching of findings to labels.
+
+    A greedy first-fit can undercount when one finding fits two labels, so this
+    uses augmenting paths (cases hold a handful of findings, so cost is trivial).
+    """
+    fits = [
+        [j for j, label in enumerate(labels) if matches(finding, label, check_lines=check_lines)]
+        for finding in findings
+    ]
+    owner: dict[int, int] = {}  # label index -> finding index
+
+    def assign(i: int, seen: set[int]) -> bool:
+        for j in fits[i]:
+            if j not in seen:
+                seen.add(j)
+                if j not in owner or assign(owner[j], seen):
+                    owner[j] = i
+                    return True
+        return False
+
+    tp = sum(assign(i, set()) for i in range(len(findings)))
+    return Counts(tp=tp, fp=len(findings) - tp, fn=len(labels) - tp)
 
 
-def metrics(counts: Counts, clean_cases: int, clean_cases_flagged: int) -> dict[str, float | None]:
-    """precision, recall, F1, and false-positive rate = share of clean cases with any finding."""
+def metrics(counts: Counts, clean_cases: int, clean_cases_flagged: int) -> dict[str, float | int | None]:
+    """Finding-level precision, recall, F1, false discovery rate, plus a case-level false-positive rate.
+
+    false_discovery_rate = FP / (TP + FP) = 1 - precision: the share of reported findings that are wrong.
+    false_positive_rate = clean cases with any finding / clean cases. A finding-level FPR would need a
+    count of true negatives ("issues correctly not reported"), which does not exist, so negatives are
+    counted per clean case instead. Extra findings on planted cases lower precision but not this rate.
+    """
 
     def ratio(num: int, den: int) -> float | None:
         return round(num / den, 3) if den else None
 
-    precision = ratio(counts.tp, counts.tp + counts.fp)
-    recall = ratio(counts.tp, counts.tp + counts.fn)
-    f1 = (
-        round(2 * precision * recall / (precision + recall), 3)
-        if precision and recall
-        else (0.0 if precision is not None and recall is not None else None)
-    )
+    has_findings_and_labels = counts.tp + counts.fp and counts.tp + counts.fn
     return {
-        "precision": precision,
-        "recall": recall,
-        "f1": f1,
+        "tp": counts.tp,
+        "fp": counts.fp,
+        "fn": counts.fn,
+        "precision": ratio(counts.tp, counts.tp + counts.fp),
+        "recall": ratio(counts.tp, counts.tp + counts.fn),
+        # F1 from raw counts, not from rounded precision and recall.
+        "f1": ratio(2 * counts.tp, 2 * counts.tp + counts.fp + counts.fn) if has_findings_and_labels else None,
+        "false_discovery_rate": ratio(counts.fp, counts.tp + counts.fp),
         "false_positive_rate": ratio(clean_cases_flagged, clean_cases),
     }

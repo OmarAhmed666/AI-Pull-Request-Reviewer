@@ -47,6 +47,7 @@ def quota_error() -> errors.ClientError:
 @dataclass
 class CallTracker:
     expected_calls: int = 3
+    instructions: dict[str, str] = field(default_factory=dict)
     all_started: asyncio.Event = field(default_factory=asyncio.Event)
     calls: list[tuple[str, str]] = field(default_factory=list)
 
@@ -66,6 +67,7 @@ class StubModel(BaseLlm):
             for part in content.parts
         )
         self.tracker.calls.append((self.reviewer, user_text))
+        self.tracker.instructions[self.reviewer] = str(llm_request.config.system_instruction)
         if len(self.tracker.calls) == self.tracker.expected_calls:
             self.tracker.all_started.set()
         await asyncio.wait_for(self.tracker.all_started.wait(), timeout=3)
@@ -199,6 +201,18 @@ class ParallelReviewTests(unittest.IsolatedAsyncioTestCase):
         # The original reviewers stay attached to the parallel group.
         self.assertIs(security_agent.parent_agent, parallel_reviewers.sub_agents[0])
 
+    async def test_static_hints_reach_only_performance_and_code_quality(self):
+        tracker = self.use_stubs(EMPTY_REPORT, EMPTY_REPORT, EMPTY_REPORT)
+        diff = (
+            "diff --git a/jobs.py b/jobs.py\n--- /dev/null\n+++ b/jobs.py\n@@ -0,0 +1,5 @@\n"
+            "+def run(job):\n+    try:\n+        job()\n+    except:\n+        pass\n"
+        )
+        await review_diff(diff)
+
+        self.assertIn("jobs.py:4 [ruff E722]", tracker.instructions["CodeQualityReviewer"])
+        self.assertIn("No tool hints on the added lines", tracker.instructions["PerformanceReviewer"])
+        self.assertNotIn("STATIC ANALYSIS HINTS", tracker.instructions["SecurityReviewer"])
+
     # --- error mapping and model policy ---
 
     def test_quota_errors_are_told_apart_from_other_api_errors(self):
@@ -265,6 +279,57 @@ class DiffNumberingTests(unittest.TestCase):
         self.assertIn("+++ b/b.py", lines)
         self.assertIn("    1 |+--- looks like a header", lines)
         self.assertIn("    2 |++++ also code", lines)
+
+
+class StaticAnalysisTests(unittest.TestCase):
+    def test_only_added_lines_of_python_files_get_hints_with_real_line_numbers(self):
+        from pr_previewer_agents.static_analysis import python_files_in_diff, static_hints
+
+        diff = (
+            "diff --git a/svc.py b/svc.py\n--- a/svc.py\n+++ b/svc.py\n@@ -10,4 +10,7 @@\n"
+            " def load(path):\n"
+            "     unused_before = 1\n"
+            "+    unused_new = 2\n"
+            "     try:\n"
+            "         return open(path).read()\n"
+            "+    except:\n"
+            "+        return None\n"
+            "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-a\n+b\n"
+        )
+        [view] = python_files_in_diff(diff)
+        self.assertEqual((view.path, sorted(view.added)), ("svc.py", [12, 15, 16]))
+
+        quality = static_hints(diff)["code_quality_static_analysis"]
+        self.assertIn("svc.py:12 [ruff F841]", quality)
+        self.assertIn("svc.py:15 [ruff E722]", quality)
+        self.assertEqual(quality.count("svc.py:15"), 1)
+        self.assertNotIn("unused_before", quality)  # unchanged line: no hint
+
+    def test_unparseable_fragment_is_skipped_with_a_note(self):
+        from pr_previewer_agents.static_analysis import static_hints
+
+        diff = (
+            "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -40,2 +40,3 @@\n"
+            "         if ok:\n+            go()\n             stop()\n"
+        )
+        self.assertIn("x.py: skipped", static_hints(diff)["performance_static_analysis"])
+
+
+class SkillTests(unittest.TestCase):
+    def test_each_reviewer_instruction_contains_its_preloaded_skill(self):
+        from pr_previewer_agents.skills_loader import skill_instructions
+
+        for agent, skill in (
+            (security_agent, "security-review"),
+            (performance_agent, "complexity-analysis"),
+            (code_quality_agent, "clean-code"),
+        ):
+            with self.subTest(skill=skill):
+                text = skill_instructions(skill)
+                self.assertIn("MUST NOT FLAG", text)
+                self.assertIn("CALIBRATION EXAMPLES", text)  # references/ are included
+                self.assertIn(text, agent.instruction)
+                self.assertEqual(agent.tools, [])  # preloaded, no load_skill tool call
 
 
 if __name__ == "__main__":

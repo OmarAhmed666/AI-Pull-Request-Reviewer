@@ -5,6 +5,7 @@
 
 import re
 import unittest
+from types import SimpleNamespace
 
 from pr_previewer_agents.diff_format import number_diff_lines
 from pr_previewer_agents.schemas import (
@@ -85,16 +86,29 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(score_case([finding(), finding()], [self.label], check_lines=True), Counts(1, 1, 0))
         self.assertEqual(score_case([finding()], [], check_lines=True), Counts(0, 1, 0))
 
+    def test_matching_is_optimal_not_greedy(self):
+        # The first finding fits both labels; a greedy first-fit gives it the first label
+        # and leaves the second finding unmatched.
+        labels = [Label("a.py", 2, 3, ("naming", "readability")), Label("a.py", 1, 4, ("naming",))]
+        findings = [
+            SimpleNamespace(file="a.py", start_line=2, end_line=2, category=category)
+            for category in ("naming", "readability")
+        ]
+        self.assertEqual(score_case(findings, labels, check_lines=True), Counts(2, 0, 0))
+
     def test_metrics(self):
         self.assertEqual(
             metrics(Counts(tp=3, fp=1, fn=1), clean_cases=4, clean_cases_flagged=1),
-            {"precision": 0.75, "recall": 0.75, "f1": 0.75, "false_positive_rate": 0.25},
+            {"tp": 3, "fp": 1, "fn": 1, "precision": 0.75, "recall": 0.75, "f1": 0.75,
+             "false_discovery_rate": 0.25, "false_positive_rate": 0.25},
         )
         self.assertEqual(
             metrics(Counts(), clean_cases=0, clean_cases_flagged=0),
-            {"precision": None, "recall": None, "f1": None, "false_positive_rate": None},
+            {"tp": 0, "fp": 0, "fn": 0, "precision": None, "recall": None, "f1": None,
+             "false_discovery_rate": None, "false_positive_rate": None},
         )
         self.assertEqual(metrics(Counts(tp=0, fp=2, fn=3), 1, 1)["f1"], 0.0)
+        self.assertEqual(metrics(Counts(tp=7, fp=4, fn=0), 5, 4)["f1"], 0.778)  # 14 / 18 from counts
 
 
 if __name__ == "__main__":

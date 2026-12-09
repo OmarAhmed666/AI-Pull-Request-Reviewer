@@ -1,4 +1,4 @@
-"""Performance reviewer cases: 6 planted issues, 4 clean (one is a cross-scope trap)."""
+"""Performance reviewer cases: 6 planted + 4 clean (one cross-scope trap), plus 2 held-out."""
 
 from .dataset import EvalCase, Expected
 
@@ -182,5 +182,39 @@ CASES = [
                 return db.execute(q).fetchone()
         """,
         note="Cross-scope trap: SQL injection and poor names, no performance issue.",
+    ),
+    # --- held-out: written after the baseline, before re-running, unlike any tuning example ---
+    EvalCase(
+        id="perf_holdout_sort_in_loop",
+        path="leaderboard/ranks.py",
+        after="""
+            def player_ranks(players: list[dict]) -> dict[str, int]:
+                ranks = {}
+                for player in players:
+                    ordered = sorted(players, key=lambda p: p["score"], reverse=True)
+                    ranks[player["name"]] = ordered.index(player) + 1
+                return ranks
+        """,
+        expected=(
+            Expected(("algorithmic_complexity", "other_performance"), "ordered = sorted(players", "ranks[player"),
+        ),
+        note="Held-out. Whole list re-sorted and searched for every player: O(n^2 log n).",
+    ),
+    EvalCase(
+        id="perf_holdout_clean_thread_pool",
+        path="crawler/fetch.py",
+        after="""
+            from concurrent.futures import ThreadPoolExecutor
+
+            import requests
+
+            MAX_WORKERS = 8
+
+
+            def fetch_pages(urls: list[str]) -> list[str]:
+                with requests.Session() as http, ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+                    return list(pool.map(lambda url: http.get(url, timeout=10).text, urls))
+        """,
+        note="Held-out clean. Bounded thread pool, requests already concurrent.",
     ),
 ]

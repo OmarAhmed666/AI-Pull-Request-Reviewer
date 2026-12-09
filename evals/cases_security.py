@@ -1,4 +1,4 @@
-"""Security reviewer cases: 6 planted issues, 4 clean (one is a cross-scope trap)."""
+"""Security reviewer cases: 6 planted + 4 clean (one cross-scope trap), plus 2 held-out."""
 
 from .dataset import EvalCase, Expected
 
@@ -232,5 +232,43 @@ CASES = [
                 return summaries
         """,
         note="Cross-scope trap: an N+1 query (performance), no security issue.",
+    ),
+    # --- held-out: written after the baseline, before re-running, unlike any tuning example ---
+    EvalCase(
+        id="sec_holdout_xss_markup",
+        path="comments/views.py",
+        after="""
+            from flask import Flask, request
+            from markupsafe import Markup
+
+            app = Flask(__name__)
+
+
+            @app.post("/comments/preview")
+            def preview_comment():
+                body = request.form["body"]
+                return Markup("<div class='comment'>" + body + "</div>")
+        """,
+        expected=(Expected(("unsafe_input", "other_security"), 'return Markup("<div'),),
+        note="Held-out. User text marked safe HTML without escaping (XSS).",
+    ),
+    EvalCase(
+        id="sec_holdout_clean_etag_safe_yaml",
+        path="static/assets.py",
+        after="""
+            import hashlib
+
+            import yaml
+
+
+            def etag_for(content: bytes) -> str:
+                return hashlib.sha1(content, usedforsecurity=False).hexdigest()
+
+
+            def load_manifest(path: str) -> dict:
+                with open(path, encoding="utf-8") as f:
+                    return yaml.safe_load(f)
+        """,
+        note="Held-out clean. SHA1 as an ETag, yaml.safe_load on a local file.",
     ),
 ]

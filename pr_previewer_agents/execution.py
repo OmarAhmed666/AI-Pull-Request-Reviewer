@@ -4,6 +4,7 @@ ParallelAgent is deprecated in ADK. If it is removed, only this module and
 agent.py need to change; the specialist agents and schemas stay as they are.
 """
 
+import asyncio
 from typing import Any
 
 from google.adk.agents import BaseAgent, LlmAgent
@@ -25,6 +26,7 @@ from .schemas import (
     SecurityReport,
 )
 from .security_agent import security_agent
+from .static_analysis import ALL_TOOLS, static_hints, unavailable_hints
 
 APP_NAME = "pr_reviewer"
 USER_ID = "local_user"
@@ -43,31 +45,42 @@ async def review_diff(diff: str) -> dict[str, AgentResult]:
     Always returns all three entries. A failed reviewer gets status=error and
     does not affect the other two.
     """
-    state = await _run(parallel_reviewers, number_diff_lines(diff))
+    state = await _run(parallel_reviewers, diff)
     return {
         name: _collect(state, agent.output_key, schema)
         for name, (agent, schema) in REPORTS.items()
     }
 
 
-async def review_diff_with_one_agent(name: str, diff: str) -> AgentResult:
+async def review_diff_with_one_agent(
+    name: str, diff: str, hint_tools: tuple[str, ...] = ALL_TOOLS
+) -> AgentResult:
     """Run a single reviewer alone (1 LLM call), for evals.
 
     Same input formatting, prompt, schema and error handling as review_diff.
+    hint_tools lets evals measure the reviewers without hints.
     """
     agent, schema = REPORTS[name]
-    state = await _run(guarded(agent.clone()), number_diff_lines(diff))
+    state = await _run(guarded(agent.clone()), diff, hint_tools)
     return _collect(state, agent.output_key, schema)
 
 
-async def _run(root: BaseAgent, text: str) -> dict[str, Any]:
-    """Run an agent tree on one user message and return the final session state."""
+async def _run(root: BaseAgent, diff: str, hint_tools: tuple[str, ...] = ALL_TOOLS) -> dict[str, Any]:
+    """Run an agent tree on one diff and return the final session state."""
     runner = InMemoryRunner(agent=root, app_name=APP_NAME)
+    # Ruff hints (no LLM call) go into session state; ADK fills them into
+    # the {..._static_analysis} placeholders of the performance and code quality
+    # instructions. The security instruction has no placeholder.
+    try:
+        hints = await asyncio.to_thread(static_hints, diff, hint_tools)
+    except Exception:  # hints are optional; a tool failure must never fail the review
+        hints = unavailable_hints()
     session = await runner.session_service.create_session(
-        app_name=APP_NAME, user_id=USER_ID
+        app_name=APP_NAME, user_id=USER_ID, state=hints
     )
 
-    # The diff is the only message; every parallel branch receives it unchanged.
+    # The numbered diff is the only message; every parallel branch receives it unchanged.
+    text = number_diff_lines(diff)
     async for _event in runner.run_async(
         user_id=USER_ID,
         session_id=session.id,
