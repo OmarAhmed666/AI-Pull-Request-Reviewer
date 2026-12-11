@@ -1,0 +1,2367 @@
+{
+  "kind": "system",
+  "started_at": "2026-12-09T23:54:12+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "configuration": {
+    "git_commit": "db79310",
+    "instruction_sha256": {
+      "security": "fb3b1e609b04a729",
+      "performance": "9c16a891a44345cf",
+      "code_quality": "0278a650c7607f09"
+    },
+    "cross_labels_sha256": "30e148eff5017141"
+  },
+  "cases_planned": 36,
+  "stopped_on_quota": false,
+  "cases": [
+    {
+      "id": "sec_sql_fstring",
+      "wall_seconds": 11.15,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.347,
+              "seconds": 9.8,
+              "prompt_tokens": 1231,
+              "output_tokens": 210,
+              "thought_tokens": null,
+              "total_tokens": 1441
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 12,
+              "end_line": 12,
+              "evidence": "f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection",
+              "explanation": "The code uses an f-string to construct a SQL query with user-provided input ('term'). An attacker can manipulate the 'q' query parameter to inject arbitrary SQL commands, potentially leading to unauthorized data access or database compromise.",
+              "suggestion": "Use parameterized queries (e.g., cursor.execute('SELECT ... WHERE name LIKE ?', ('%' + term + '%',))) to ensure user input is treated as data rather than executable code.",
+              "category": "sql_injection"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.657,
+              "seconds": 3.64,
+              "prompt_tokens": 1697,
+              "output_tokens": 214,
+              "thought_tokens": null,
+              "total_tokens": 1911
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 11,
+              "end_line": 13,
+              "evidence": "rows = get_db().execute(\n        f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\"\n    ).fetchall()",
+              "severity": "high",
+              "confidence": "medium",
+              "title": "Unbounded database query",
+              "explanation": "The query fetches all rows matching the search term without any LIMIT or pagination. If the 'products' table grows large or the search term is broad, this will load an unbounded number of rows into memory, potentially causing high memory usage or application crashes.",
+              "suggestion": "Add a LIMIT clause to the SQL query and implement pagination to restrict the number of rows returned per request.",
+              "category": "unbounded_memory"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.702,
+              "seconds": 2.73,
+              "prompt_tokens": 1803,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1812
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_hardcoded_signing_key",
+      "wall_seconds": 4.18,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.235,
+              "seconds": 3.94,
+              "prompt_tokens": 1183,
+              "output_tokens": 227,
+              "thought_tokens": null,
+              "total_tokens": 1410
+            }
+          ],
+          "findings": [
+            {
+              "file": "app/settings.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "JWT_SIGNING_KEY = \"9f2c7e41b8d04a6fa3e5c1d27b9048ee\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Hardcoded JWT signing key",
+              "explanation": "The JWT signing key is hardcoded directly in the source code. If this code is committed to a version control system, the key will be exposed to anyone with access to the repository, allowing attackers to forge JWT tokens and impersonate users.",
+              "suggestion": "Remove the hardcoded key and load it from a secure environment variable or a secret management service (e.g., AWS Secrets Manager, HashiCorp Vault).",
+              "category": "hardcoded_secret"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.244,
+              "seconds": 1.31,
+              "prompt_tokens": 1649,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1658
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.25,
+              "seconds": 1.02,
+              "prompt_tokens": 1755,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1764
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_shell_injection",
+      "wall_seconds": 2.26,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.258,
+              "seconds": 1.65,
+              "prompt_tokens": 1253,
+              "output_tokens": 307,
+              "thought_tokens": null,
+              "total_tokens": 1560
+            }
+          ],
+          "findings": [
+            {
+              "file": "admin/backup.py",
+              "start_line": 10,
+              "end_line": 15,
+              "evidence": "folder = request.form[\"folder\"]\n    subprocess.run(\n        f\"tar -czf /backups/{folder}.tar.gz /data/{folder}\",\n        shell=True,\n        check=True,\n    )",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "OS Command Injection",
+              "explanation": "The application takes user-provided input from 'request.form[\"folder\"]' and embeds it directly into a shell command string executed via 'subprocess.run' with 'shell=True'. An attacker can provide a crafted string (e.g., '; rm -rf / ;') to execute arbitrary commands on the server with the privileges of the application process.",
+              "suggestion": "Avoid using 'shell=True'. Pass the command and arguments as a list to 'subprocess.run' (e.g., ['tar', '-czf', f'/backups/{folder}.tar.gz', f'/data/{folder}']). Additionally, validate the 'folder' input against an allowlist of expected characters or paths to prevent path traversal attacks.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.27,
+              "seconds": 1.98,
+              "prompt_tokens": 1719,
+              "output_tokens": 234,
+              "thought_tokens": null,
+              "total_tokens": 1953
+            }
+          ],
+          "findings": [
+            {
+              "file": "admin/backup.py",
+              "start_line": 11,
+              "end_line": 15,
+              "evidence": "subprocess.run(\n        f\"tar -czf /backups/{folder}.tar.gz /data/{folder}\",\n        shell=True,\n        check=True,\n    )",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Blocking synchronous I/O operation",
+              "explanation": "The code performs a synchronous, blocking system call (tar) inside a request handler. If the folder being compressed is large, this will block the web server process for the duration of the compression, preventing it from handling other requests and potentially leading to request timeouts.",
+              "suggestion": "Offload the backup task to a background worker (e.g., Celery or RQ) so the request can return immediately after queuing the job.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.283,
+              "seconds": 1.07,
+              "prompt_tokens": 1825,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1834
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_pickle_from_request",
+      "wall_seconds": 5.1,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.214,
+              "seconds": 4.87,
+              "prompt_tokens": 1226,
+              "output_tokens": 218,
+              "thought_tokens": null,
+              "total_tokens": 1444
+            }
+          ],
+          "findings": [
+            {
+              "file": "app/session_api.py",
+              "start_line": 11,
+              "end_line": 11,
+              "evidence": "state = pickle.loads(base64.b64decode(request.form[\"state\"]))",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Unsafe Deserialization of User Input",
+              "explanation": "The application uses pickle.loads() to deserialize data provided by the user via the 'state' form parameter. Pickle is inherently insecure as it can execute arbitrary code during deserialization. An attacker can craft a malicious pickle payload to achieve Remote Code Execution (RCE) on the server.",
+              "suggestion": "Do not use pickle for deserializing untrusted data. Use a safe, data-only serialization format like JSON instead.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.22,
+              "seconds": 0.91,
+              "prompt_tokens": 1692,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1701
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.229,
+              "seconds": 1.04,
+              "prompt_tokens": 1798,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1807
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_password_in_logs",
+      "wall_seconds": 3.04,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.556,
+              "seconds": 1.29,
+              "prompt_tokens": 1206,
+              "output_tokens": 172,
+              "thought_tokens": null,
+              "total_tokens": 1378
+            }
+          ],
+          "findings": [
+            {
+              "file": "auth/service.py",
+              "start_line": 10,
+              "end_line": 10,
+              "evidence": "logger.info(\"Login attempt user=%s password=%s\", username, password)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Sensitive data logged in plaintext",
+              "explanation": "The application logs user passwords in plaintext. If an attacker gains access to the application logs, they can retrieve user credentials, leading to account compromise.",
+              "suggestion": "Remove the password from the log statement. Only log the username or a unique identifier.",
+              "category": "other_security"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.567,
+              "seconds": 0.85,
+              "prompt_tokens": 1672,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1681
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.578,
+              "seconds": 2.45,
+              "prompt_tokens": 1778,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1787
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_path_traversal",
+      "wall_seconds": 4.69,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.211,
+              "seconds": 3.95,
+              "prompt_tokens": 1212,
+              "output_tokens": 287,
+              "thought_tokens": null,
+              "total_tokens": 1499
+            }
+          ],
+          "findings": [
+            {
+              "file": "files/download.py",
+              "start_line": 9,
+              "end_line": 12,
+              "evidence": "@app.get(\"/files/<path:name>\")\ndef download(name):\n    full_path = os.path.join(UPLOAD_DIR, name)\n    return send_file(full_path)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Path Traversal vulnerability",
+              "explanation": "The application uses user-supplied input 'name' directly in 'os.path.join' to construct a file path. Although Flask's 'path' converter allows slashes, it does not prevent directory traversal sequences like '../'. An attacker can provide a path like '../../etc/passwd' to access arbitrary files on the server outside of the intended 'UPLOAD_DIR'.",
+              "suggestion": "Validate that the resolved path is still within the intended directory. Use 'os.path.abspath' and 'os.path.commonpath' to ensure the final path starts with the 'UPLOAD_DIR' prefix, or use a library function designed to safely join paths and prevent traversal.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.219,
+              "seconds": 0.96,
+              "prompt_tokens": 1678,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1687
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.225,
+              "seconds": 4.46,
+              "prompt_tokens": 1784,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1793
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_clean_parameterized_query",
+      "wall_seconds": 3.04,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.242,
+              "seconds": 1.97,
+              "prompt_tokens": 1313,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1322
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.249,
+              "seconds": 2.79,
+              "prompt_tokens": 1779,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1788
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.257,
+              "seconds": 1.03,
+              "prompt_tokens": 1885,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1894
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_clean_env_secret_and_test_fixture",
+      "wall_seconds": 4.53,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.371,
+              "seconds": 1.13,
+              "prompt_tokens": 1291,
+              "output_tokens": 5,
+              "thought_tokens": null,
+              "total_tokens": 1296
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.38,
+              "seconds": 4.15,
+              "prompt_tokens": 1757,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1766
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.387,
+              "seconds": 3.05,
+              "prompt_tokens": 1891,
+              "output_tokens": 195,
+              "thought_tokens": null,
+              "total_tokens": 2086
+            }
+          ],
+          "findings": [
+            {
+              "file": "tests/test_login.py",
+              "start_line": 18,
+              "end_line": 18,
+              "evidence": "assert response.status_code == 401",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used in HTTP status code check",
+              "explanation": "The status code 401 is a magic value representing 'Unauthorized'. Using it directly makes the test less readable and harder to update if the application's error handling strategy changes across multiple test files.",
+              "suggestion": "Define a constant like UNAUTHORIZED_STATUS = 401 or use a library constant like http.HTTPStatus.UNAUTHORIZED.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sec_clean_fixed_subprocess_and_md5_cache_key",
+      "wall_seconds": 7.57,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.244,
+              "seconds": 7.32,
+              "prompt_tokens": 1237,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1246
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.253,
+              "seconds": 2.01,
+              "prompt_tokens": 1703,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1712
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.261,
+              "seconds": 2.3,
+              "prompt_tokens": 1809,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1818
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_trap_n_plus_one_only",
+      "wall_seconds": 1.78,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.238,
+              "seconds": 1.36,
+              "prompt_tokens": 1202,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1211
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.243,
+              "seconds": 1.53,
+              "prompt_tokens": 1668,
+              "output_tokens": 248,
+              "thought_tokens": null,
+              "total_tokens": 1916
+            }
+          ],
+          "findings": [
+            {
+              "file": "reports/orders.py",
+              "start_line": 3,
+              "end_line": 6,
+              "evidence": "for order_id in order_ids:\n        total = db.execute(\n            \"SELECT SUM(price) FROM items WHERE order_id = ?\", (order_id,)\n        ).fetchone()[0]",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 database query pattern",
+              "explanation": "The code executes one database query for every order ID in the input list. If the list contains n orders, this results in n database round-trips, which scales poorly as the number of orders increases.",
+              "suggestion": "Use a single query with a 'GROUP BY' clause and an 'IN' filter to fetch all totals at once: 'SELECT order_id, SUM(price) FROM items WHERE order_id IN (...) GROUP BY order_id'.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.252,
+              "seconds": 1.14,
+              "prompt_tokens": 1774,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1783
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_holdout_xss_markup",
+      "wall_seconds": 2.84,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.208,
+              "seconds": 2.62,
+              "prompt_tokens": 1188,
+              "output_tokens": 252,
+              "thought_tokens": null,
+              "total_tokens": 1440
+            }
+          ],
+          "findings": [
+            {
+              "file": "comments/views.py",
+              "start_line": 9,
+              "end_line": 10,
+              "evidence": "body = request.form[\"body\"]\n    return Markup(\"<div class='comment'>\" + body + \"</div>\")",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Reflected Cross-Site Scripting (XSS)",
+              "explanation": "The application takes user-provided input from 'request.form[\"body\"]' and embeds it directly into an HTML string using 'Markup'. Because the input is not sanitized or escaped, an attacker can inject malicious JavaScript (e.g., <script>alert(1)</script>) which will be executed in the context of the victim's browser when they view the preview.",
+              "suggestion": "Use a proper HTML sanitization library like 'bleach' to clean the user input before wrapping it in 'Markup', or ensure the template engine handles auto-escaping correctly.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.214,
+              "seconds": 2.51,
+              "prompt_tokens": 1654,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1663
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.224,
+              "seconds": 1.83,
+              "prompt_tokens": 1760,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1769
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "sec_holdout_clean_etag_safe_yaml",
+      "wall_seconds": 2.92,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.285,
+              "seconds": 0.8,
+              "prompt_tokens": 1217,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1226
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.294,
+              "seconds": 2.62,
+              "prompt_tokens": 1683,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1692
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.306,
+              "seconds": 1.75,
+              "prompt_tokens": 1789,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1798
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "perf_orm_n_plus_one",
+      "wall_seconds": 17.69,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.28,
+              "seconds": 3.57,
+              "prompt_tokens": 1183,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1192
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.286,
+              "seconds": 7.18,
+              "prompt_tokens": 1649,
+              "output_tokens": 215,
+              "thought_tokens": null,
+              "total_tokens": 1864
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/reports.py",
+              "start_line": 6,
+              "end_line": 7,
+              "evidence": "    for order in Order.objects.filter(status=\"paid\"):\n        lines.append(f\"{order.id},{order.customer.email},{order.total}\")",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 query issue in order processing",
+              "explanation": "The code accesses order.customer.email inside a loop over orders. If the customer relationship is not pre-fetched, this triggers one additional database query per order, resulting in N+1 queries for N paid orders.",
+              "suggestion": "Use .select_related('customer') on the queryset to fetch the customer data in the initial query.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.292,
+              "seconds": 17.39,
+              "prompt_tokens": 1755,
+              "output_tokens": 190,
+              "thought_tokens": null,
+              "total_tokens": 1945
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/reports.py",
+              "start_line": 6,
+              "end_line": 6,
+              "evidence": "for order in Order.objects.filter(status=\"paid\"):",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used for order status",
+              "explanation": "The string 'paid' is a magic value representing a business state. If the status string changes in the database or model, this code will break silently, and it is difficult to track all occurrences of this status string across the codebase.",
+              "suggestion": "Define a constant like ORDER_STATUS_PAID = 'paid' in the models file and use it here.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_list_membership_quadratic",
+      "wall_seconds": 2.07,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.186,
+              "seconds": 0.88,
+              "prompt_tokens": 1191,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1200
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 1.87,
+              "prompt_tokens": 1657,
+              "output_tokens": 265,
+              "thought_tokens": null,
+              "total_tokens": 1922
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/export.py",
+              "start_line": 5,
+              "end_line": 9,
+              "evidence": "    seen = []\n    for user in fetch_all_users():\n        email = user[\"email\"].lower()\n        if email not in seen:\n            seen.append(email)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "O(n^2) complexity due to linear search in list",
+              "explanation": "The code uses a list 'seen' to track unique emails and performs 'if email not in seen' inside a loop. Since 'in' on a list is an O(n) operation, the total complexity is O(n^2) where n is the number of users. For a large number of users, this will become significantly slow.",
+              "suggestion": "Use a set for 'seen' instead of a list. Set lookups are O(1) on average, which will reduce the total complexity to O(n).",
+              "category": "algorithmic_complexity"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.203,
+              "seconds": 1.17,
+              "prompt_tokens": 1763,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1772
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "perf_blocking_http_in_async",
+      "wall_seconds": 2.79,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.201,
+              "seconds": 0.8,
+              "prompt_tokens": 1219,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1228
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.205,
+              "seconds": 2.58,
+              "prompt_tokens": 1701,
+              "output_tokens": 238,
+              "thought_tokens": null,
+              "total_tokens": 1939
+            }
+          ],
+          "findings": [
+            {
+              "file": "market/prices.py",
+              "start_line": 8,
+              "end_line": 10,
+              "evidence": "    for symbol in symbols:\n        response = requests.get(f\"{PRICE_API}/quote/{symbol}\", timeout=10)\n        prices[symbol] = response.json()[\"price\"]",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Synchronous I/O in async function",
+              "explanation": "The function uses the synchronous 'requests' library inside an 'async' loop. This blocks the entire event loop for every symbol in the list, preventing other concurrent tasks from running. Additionally, this creates an N+1 network request pattern where n requests are made sequentially.",
+              "suggestion": "Use an asynchronous HTTP client like 'httpx' or 'aiohttp' and perform the requests concurrently using 'asyncio.gather'.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.21,
+              "seconds": 1.85,
+              "prompt_tokens": 1791,
+              "output_tokens": 280,
+              "thought_tokens": null,
+              "total_tokens": 2071
+            }
+          ],
+          "findings": [
+            {
+              "file": "market/prices.py",
+              "start_line": 6,
+              "end_line": 11,
+              "evidence": "async def fetch_prices(symbols: list[str]) -> dict[str, float]:\n    prices = {}\n    for symbol in symbols:\n        response = requests.get(f\"{PRICE_API}/quote/{symbol}\", timeout=10)\n        prices[symbol] = response.json()[\"price\"]\n    return prices",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden or lost errors",
+              "explanation": "The function performs network requests using the synchronous 'requests' library inside an 'async' function without any error handling. If a request fails (e.g., connection error, 404, or invalid JSON), the entire process will crash, potentially leaving the caller in an inconsistent state without any logging or recovery.",
+              "suggestion": "Wrap the network call in a try-except block to handle potential exceptions, log the failure, and decide whether to return a partial result or re-raise a custom exception.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_unbounded_cache",
+      "wall_seconds": 4.42,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 4.22,
+              "prompt_tokens": 1204,
+              "output_tokens": 254,
+              "thought_tokens": null,
+              "total_tokens": 1458
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/thumbnails.py",
+              "start_line": 6,
+              "end_line": 9,
+              "evidence": "def get_thumbnail(image_url: str) -> bytes:\n    if image_url not in _thumbnail_cache:\n        _thumbnail_cache[image_url] = render_thumbnail(download(image_url))\n    return _thumbnail_cache[image_url]",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Unbounded Memory Usage (Denial of Service)",
+              "explanation": "The function caches thumbnails in a global dictionary without any size limit or eviction policy. An attacker providing a large number of unique image_url values can cause the application to consume all available memory, leading to a Denial of Service.",
+              "suggestion": "Implement a cache with a maximum size (e.g., using functools.lru_cache) or a time-to-live (TTL) mechanism to prevent unbounded memory growth.",
+              "category": "other_security"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.203,
+              "seconds": 2.85,
+              "prompt_tokens": 1670,
+              "output_tokens": 243,
+              "thought_tokens": null,
+              "total_tokens": 1913
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/thumbnails.py",
+              "start_line": 3,
+              "end_line": 9,
+              "evidence": "_thumbnail_cache: dict[str, bytes] = {} ... def get_thumbnail(image_url: str) -> bytes: ... if image_url not in _thumbnail_cache: ... _thumbnail_cache[image_url] = render_thumbnail(download(image_url))",
+              "severity": "high",
+              "confidence": "medium",
+              "title": "Unbounded memory growth in global cache",
+              "explanation": "The _thumbnail_cache dictionary grows indefinitely as new image URLs are requested. In a long-running process, this will lead to unbounded memory consumption proportional to the number of unique image URLs processed.",
+              "suggestion": "Use a cache with a size limit or an eviction policy (e.g., functools.lru_cache or a dedicated caching library) to prevent memory exhaustion.",
+              "category": "unbounded_memory"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.21,
+              "seconds": 2.29,
+              "prompt_tokens": 1776,
+              "output_tokens": 270,
+              "thought_tokens": null,
+              "total_tokens": 2046
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/thumbnails.py",
+              "start_line": 3,
+              "end_line": 9,
+              "evidence": "_thumbnail_cache: dict[str, bytes] = {}\n\n\ndef get_thumbnail(image_url: str) -> bytes:\n    if image_url not in _thumbnail_cache:\n        _thumbnail_cache[image_url] = render_thumbnail(download(image_url))\n    return _thumbnail_cache[image_url]",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden side effects via module-level mutable state",
+              "explanation": "The function get_thumbnail relies on and modifies a module-level dictionary _thumbnail_cache. This creates a hidden side effect where the state persists across function calls and potentially across different parts of the application, making it difficult to test in isolation, clear the cache, or manage memory usage effectively.",
+              "suggestion": "Pass a cache object or a cache manager instance to the function, or use a class-based approach to encapsulate the cache state.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_select_all_rows",
+      "wall_seconds": 7.51,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.19,
+              "seconds": 7.31,
+              "prompt_tokens": 1186,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1195
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 5.95,
+              "prompt_tokens": 1652,
+              "output_tokens": 202,
+              "thought_tokens": null,
+              "total_tokens": 1854
+            }
+          ],
+          "findings": [
+            {
+              "file": "events/api.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "rows = db.execute(\"SELECT * FROM events ORDER BY created_at DESC\").fetchall()",
+              "severity": "high",
+              "confidence": "medium",
+              "title": "Unbounded database query",
+              "explanation": "The endpoint fetches all rows from the 'events' table without any pagination or LIMIT clause. As the number of events grows over time, this will lead to high memory consumption and slow response times, eventually causing the application to crash or time out.",
+              "suggestion": "Implement pagination using LIMIT and OFFSET parameters, or a cursor-based approach, to restrict the number of records returned per request.",
+              "category": "scalability"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.199,
+              "seconds": 1.17,
+              "prompt_tokens": 1758,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1767
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "perf_file_reread_in_loop",
+      "wall_seconds": 5.12,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.2,
+              "seconds": 4.91,
+              "prompt_tokens": 1200,
+              "output_tokens": 252,
+              "thought_tokens": null,
+              "total_tokens": 1452
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/tax.py",
+              "start_line": 8,
+              "end_line": 8,
+              "evidence": "item[\"price_with_tax\"] = item[\"price\"] * (1 + rates[item[\"region\"]])",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Potential Path Traversal or Logic Error via Unvalidated Input",
+              "explanation": "The code uses the 'region' field from the input dictionary as a key to access the 'rates' dictionary loaded from a JSON file. If the 'region' input is controlled by a user, an attacker could provide unexpected keys (e.g., '__class__', '__init__') or trigger a KeyError if the region does not exist, potentially leading to application crashes or unexpected behavior depending on the structure of the JSON file.",
+              "suggestion": "Validate the 'region' input against a whitelist of allowed regions before using it as a key to access the rates dictionary.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.206,
+              "seconds": 1.7,
+              "prompt_tokens": 1666,
+              "output_tokens": 220,
+              "thought_tokens": null,
+              "total_tokens": 1886
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/tax.py",
+              "start_line": 5,
+              "end_line": 7,
+              "evidence": "    for item in items:\n        with open(\"config/tax_rates.json\") as f:\n            rates = json.load(f)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "I/O operation inside a loop",
+              "explanation": "The code opens and reads the 'config/tax_rates.json' file for every item in the 'items' list. If there are n items, this results in n file system I/O operations. File I/O is significantly slower than in-memory operations.",
+              "suggestion": "Move the file reading operation outside of the loop. Load the tax rates once before iterating through the items.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.211,
+              "seconds": 3.16,
+              "prompt_tokens": 1772,
+              "output_tokens": 234,
+              "thought_tokens": null,
+              "total_tokens": 2006
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/tax.py",
+              "start_line": 5,
+              "end_line": 9,
+              "evidence": "    for item in items:\n        with open(\"config/tax_rates.json\") as f:\n            rates = json.load(f)\n        item[\"price_with_tax\"] = item[\"price\"] * (1 + rates[item[\"region\"]])",
+              "severity": "high",
+              "confidence": "high",
+              "title": "I/O operation inside a loop",
+              "explanation": "The code opens and reads the tax configuration file for every single item in the list. This is a design flaw where the function performs file I/O repeatedly instead of loading the configuration once, making the code inefficient and harder to maintain if the configuration source changes.",
+              "suggestion": "Load the tax rates once outside the loop before processing the items.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_clean_small_fixed_loop",
+      "wall_seconds": 6.09,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 4.98,
+              "prompt_tokens": 1238,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1247
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.201,
+              "seconds": 2.03,
+              "prompt_tokens": 1704,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1713
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.205,
+              "seconds": 5.88,
+              "prompt_tokens": 1810,
+              "output_tokens": 218,
+              "thought_tokens": null,
+              "total_tokens": 2028
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/currency.py",
+              "start_line": 8,
+              "end_line": 9,
+              "evidence": "def empty_squares(board: list[list[str | None]]) -> list[tuple[int, int]]:\n    return [(r, c) for r in range(8) for c in range(8) if board[r][c] is None]",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic values in board dimensions",
+              "explanation": "The number 8 is used as a magic value to define the board dimensions. If the board size changes, these values must be updated in multiple places, which is error-prone.",
+              "suggestion": "Define constants like BOARD_SIZE = 8 and use them instead of the literal 8.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_clean_batched_query",
+      "wall_seconds": 7.89,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.196,
+              "seconds": 2.62,
+              "prompt_tokens": 1245,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1254
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.201,
+              "seconds": 3.63,
+              "prompt_tokens": 1711,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1720
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.205,
+              "seconds": 7.67,
+              "prompt_tokens": 1817,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1826
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "perf_clean_concurrent_async",
+      "wall_seconds": 3.63,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.199,
+              "seconds": 3.42,
+              "prompt_tokens": 1263,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1272
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.205,
+              "seconds": 1.22,
+              "prompt_tokens": 1729,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1738
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.209,
+              "seconds": 1.09,
+              "prompt_tokens": 1835,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1844
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "perf_trap_security_and_naming_only",
+      "wall_seconds": 4.82,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.188,
+              "seconds": 4.63,
+              "prompt_tokens": 1130,
+              "output_tokens": 230,
+              "thought_tokens": null,
+              "total_tokens": 1360
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/lookup.py",
+              "start_line": 2,
+              "end_line": 2,
+              "evidence": "q = \"SELECT id, email FROM users WHERE name = '\" + u + \"'\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection",
+              "explanation": "The code constructs a SQL query by concatenating the user-provided variable 'u' directly into the query string. An attacker can provide a malicious string (e.g., \"' OR '1'='1\") to manipulate the query logic, potentially bypassing authentication or leaking sensitive data from the database.",
+              "suggestion": "Use parameterized queries (prepared statements) provided by your database driver or ORM. For example, use 'db.execute(\"SELECT id, email FROM users WHERE name = ?\", (u,))' instead of string concatenation.",
+              "category": "sql_injection"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.193,
+              "seconds": 4.18,
+              "prompt_tokens": 1596,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1605
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.197,
+              "seconds": 3.82,
+              "prompt_tokens": 1702,
+              "output_tokens": 176,
+              "thought_tokens": null,
+              "total_tokens": 1878
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/lookup.py",
+              "start_line": 1,
+              "end_line": 1,
+              "evidence": "def f(db, u):",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unclear function and parameter names",
+              "explanation": "The function name 'f' and parameter names 'db' and 'u' are overly vague and do not describe their purpose, making the code harder to read and maintain for other developers.",
+              "suggestion": "Rename the function to 'get_user_by_name' and the parameters to 'database' and 'username'.",
+              "category": "naming"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_holdout_sort_in_loop",
+      "wall_seconds": 3.32,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.187,
+              "seconds": 3.13,
+              "prompt_tokens": 1181,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1190
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 1.43,
+              "prompt_tokens": 1647,
+              "output_tokens": 262,
+              "thought_tokens": null,
+              "total_tokens": 1909
+            }
+          ],
+          "findings": [
+            {
+              "file": "leaderboard/ranks.py",
+              "start_line": 3,
+              "end_line": 5,
+              "evidence": "    for player in players:\n        ordered = sorted(players, key=lambda p: p[\"score\"], reverse=True)\n        ranks[player[\"name\"]] = ordered.index(player) + 1",
+              "severity": "high",
+              "confidence": "high",
+              "title": "O(n^2 log n) complexity due to sorting inside a loop",
+              "explanation": "The code performs a full sort of the 'players' list (O(n log n)) inside a loop that iterates over every player (n). This results in an overall complexity of O(n^2 log n). For a list of 1,000 players, this performs 1,000 sorts, which is highly inefficient.",
+              "suggestion": "Sort the list once outside the loop, then use a dictionary or enumerate to assign ranks based on the sorted order.",
+              "category": "algorithmic_complexity"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.196,
+              "seconds": 1.77,
+              "prompt_tokens": 1753,
+              "output_tokens": 224,
+              "thought_tokens": null,
+              "total_tokens": 1977
+            }
+          ],
+          "findings": [
+            {
+              "file": "leaderboard/ranks.py",
+              "start_line": 3,
+              "end_line": 5,
+              "evidence": "    for player in players:\n        ordered = sorted(players, key=lambda p: p[\"score\"], reverse=True)\n        ranks[player[\"name\"]] = ordered.index(player) + 1",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Inefficient logic causing O(N^2) complexity",
+              "explanation": "The code sorts the entire list of players inside the loop for every single player. This is redundant and makes the function significantly harder to scale or maintain as the number of players grows, as the sorting logic is repeated N times.",
+              "suggestion": "Sort the list once outside the loop and then iterate through the sorted list to assign ranks.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "perf_holdout_clean_thread_pool",
+      "wall_seconds": 5.53,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.185,
+              "seconds": 1.74,
+              "prompt_tokens": 1216,
+              "output_tokens": 240,
+              "thought_tokens": null,
+              "total_tokens": 1456
+            }
+          ],
+          "findings": [
+            {
+              "file": "crawler/fetch.py",
+              "start_line": 10,
+              "end_line": 10,
+              "evidence": "return list(pool.map(lambda url: http.get(url, timeout=10).text, urls))",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "SSRF via user-controlled URL",
+              "explanation": "The function fetch_pages accepts a list of URLs and performs GET requests without validating the destination. If the input 'urls' is sourced from user input, an attacker could perform Server-Side Request Forgery (SSRF) to scan internal network services, access metadata endpoints, or interact with internal resources that are not exposed to the public internet.",
+              "suggestion": "Implement a whitelist of allowed domains or protocols. If the crawler must access arbitrary URLs, ensure the request is made from a sandboxed environment with restricted network access to internal infrastructure.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.19,
+              "seconds": 5.33,
+              "prompt_tokens": 1682,
+              "output_tokens": 264,
+              "thought_tokens": null,
+              "total_tokens": 1946
+            }
+          ],
+          "findings": [
+            {
+              "file": "crawler/fetch.py",
+              "start_line": 9,
+              "end_line": 10,
+              "evidence": "with requests.Session() as http, ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:\n        return list(pool.map(lambda url: http.get(url, timeout=10).text, urls))",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Thread-unsafe use of requests.Session in ThreadPoolExecutor",
+              "explanation": "The requests.Session object is not thread-safe. Using it concurrently across multiple threads in a ThreadPoolExecutor can lead to unpredictable behavior, connection pool corruption, or errors. While this is a concurrency issue, it impacts performance by potentially causing connection failures and retries.",
+              "suggestion": "Use a thread-safe approach such as creating a new session per thread or using an async HTTP client like httpx with asyncio, which is designed for concurrent I/O without the overhead and safety risks of thread pools.",
+              "category": "other_performance"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 3.65,
+              "prompt_tokens": 1788,
+              "output_tokens": 205,
+              "thought_tokens": null,
+              "total_tokens": 1993
+            }
+          ],
+          "findings": [
+            {
+              "file": "crawler/fetch.py",
+              "start_line": 10,
+              "end_line": 10,
+              "evidence": "return list(pool.map(lambda url: http.get(url, timeout=10).text, urls))",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value for timeout",
+              "explanation": "The timeout value '10' is a magic number representing a business rule (request timeout). If the timeout policy needs to be updated or made configurable, it must be changed inside the lambda function, which is less discoverable than a named constant.",
+              "suggestion": "Define a constant like REQUEST_TIMEOUT = 10 at the module level and use it in the lambda function.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_duplicated_validation",
+      "wall_seconds": 7.61,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 1.04,
+              "prompt_tokens": 1380,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1389
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.197,
+              "seconds": 2.94,
+              "prompt_tokens": 1846,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1855
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.201,
+              "seconds": 7.4,
+              "prompt_tokens": 2011,
+              "output_tokens": 416,
+              "thought_tokens": null,
+              "total_tokens": 2427
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/service.py",
+              "start_line": 6,
+              "end_line": 17,
+              "evidence": "    if not data.get(\"email\") or \"@\" not in data[\"email\"]:\n        raise ValueError(\"invalid email\")\n    if len(data.get(\"password\", \"\")) < 12:\n        raise ValueError(\"password too short\")",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Duplication of validation logic",
+              "explanation": "The email and password validation logic is duplicated in both create_user and update_user. If the password length requirement or email validation rule changes, both functions must be updated, increasing the risk of inconsistency.",
+              "suggestion": "Extract the validation logic into a separate function, such as validate_user_data(data: dict), and call it from both create_user and update_user.",
+              "category": "duplication"
+            },
+            {
+              "file": "users/service.py",
+              "start_line": 8,
+              "end_line": 16,
+              "evidence": "    if len(data.get(\"password\", \"\")) < 12:",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Magic value for password length",
+              "explanation": "The integer 12 is used as a magic value for the minimum password length. This makes it harder to identify the business rule and update it consistently across the codebase.",
+              "suggestion": "Define a constant like MIN_PASSWORD_LENGTH = 12 at the module level and use it in the validation checks.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_swallowed_exception",
+      "wall_seconds": 11.2,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 10.99,
+              "prompt_tokens": 1191,
+              "output_tokens": 182,
+              "thought_tokens": null,
+              "total_tokens": 1373
+            }
+          ],
+          "findings": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "    except:\n        pass",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Empty exception block",
+              "explanation": "The code uses a bare 'except:' block that catches all exceptions and suppresses them without logging or handling. This can hide critical security failures, such as database connection errors, authentication failures, or unexpected runtime errors, making it difficult to detect or debug security-related issues.",
+              "suggestion": "Catch specific exceptions and log them using the logger. Avoid bare except blocks.",
+              "category": "other_security"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.202,
+              "seconds": 6.32,
+              "prompt_tokens": 1657,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1666
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.208,
+              "seconds": 7.81,
+              "prompt_tokens": 1777,
+              "output_tokens": 193,
+              "thought_tokens": null,
+              "total_tokens": 1970
+            }
+          ],
+          "findings": [
+            {
+              "file": "inventory/sync.py",
+              "start_line": 10,
+              "end_line": 11,
+              "evidence": "    except:\n        pass",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden error due to bare except",
+              "explanation": "The code uses a bare 'except' block followed by 'pass', which silently swallows all exceptions including system exits or keyboard interrupts. This makes debugging impossible when the inventory sync fails, as there is no log or indication that an error occurred.",
+              "suggestion": "Catch specific exceptions (e.g., 'except RequestException:') and log the error using 'logger.exception()' to ensure failures are visible.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_mutable_default",
+      "wall_seconds": 7.59,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 1.18,
+              "prompt_tokens": 1131,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1140
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.199,
+              "seconds": 3.95,
+              "prompt_tokens": 1597,
+              "output_tokens": 236,
+              "thought_tokens": null,
+              "total_tokens": 1833
+            }
+          ],
+          "findings": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 3,
+              "evidence": "def add_tag(tag: str, tags: list[str] = []) -> list[str]:",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Mutable default argument",
+              "explanation": "Using a mutable object like a list as a default argument in Python persists the object across function calls. If the function is called multiple times without providing the 'tags' argument, the same list instance is modified, leading to unexpected state accumulation and potential memory growth over the lifetime of the application.",
+              "suggestion": "Use 'None' as the default value and initialize the list inside the function: 'def add_tag(tag: str, tags: list[str] = None) -> list[str]: if tags is None: tags = []'.",
+              "category": "unbounded_memory"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.203,
+              "seconds": 7.38,
+              "prompt_tokens": 1718,
+              "output_tokens": 249,
+              "thought_tokens": null,
+              "total_tokens": 1967
+            }
+          ],
+          "findings": [
+            {
+              "file": "blog/tags.py",
+              "start_line": 1,
+              "end_line": 3,
+              "evidence": "def add_tag(tag: str, tags: list[str] = []) -> list[str]:\n    tags.append(tag.strip().lower())\n    return tags",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Mutable default argument",
+              "explanation": "The function uses a list as a default argument. In Python, default arguments are evaluated once at definition time, meaning the same list object is shared across all calls to add_tag that do not provide a tags argument. This leads to unexpected side effects where tags from previous calls persist in subsequent calls.",
+              "suggestion": "Change the default value to None and initialize the list inside the function: def add_tag(tag: str, tags: list[str] = None) -> list[str]: if tags is None: tags = []",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_cryptic_names_magic_numbers",
+      "wall_seconds": 6.41,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.188,
+              "seconds": 1.72,
+              "prompt_tokens": 1147,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1156
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.193,
+              "seconds": 6.21,
+              "prompt_tokens": 1613,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1622
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.197,
+              "seconds": 2.59,
+              "prompt_tokens": 1742,
+              "output_tokens": 457,
+              "thought_tokens": null,
+              "total_tokens": 2199
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/fees.py",
+              "start_line": 1,
+              "end_line": 4,
+              "evidence": "def calc(a, b, c):\n    x = a * 0.0825\n    y = b * 3.5 if c > 2 else b * 5\n    return a + x + y",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unclear function and parameter names",
+              "explanation": "The function name 'calc' and parameters 'a', 'b', and 'c' do not describe their purpose or the business logic they represent. This makes the code difficult to maintain or debug without external documentation.",
+              "suggestion": "Rename the function to something descriptive like 'calculate_total_fee' and rename parameters to reflect their roles, such as 'base_amount', 'item_count', and 'category_id'.",
+              "category": "naming"
+            },
+            {
+              "file": "billing/fees.py",
+              "start_line": 3,
+              "end_line": 3,
+              "evidence": "y = b * 3.5 if c > 2 else b * 5",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic values in business logic",
+              "explanation": "The numbers 3.5, 2, and 5 represent specific business rules (e.g., fee tiers or thresholds) but are hardcoded as magic values. Changing these rules in the future requires hunting through the logic rather than updating a single constant.",
+              "suggestion": "Define these values as named constants at the module level, such as 'STANDARD_FEE_THRESHOLD = 2', 'HIGH_VOLUME_FEE = 3.5', and 'LOW_VOLUME_FEE = 5'.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_function_doing_everything",
+      "wall_seconds": 6.68,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.182,
+              "seconds": 1.12,
+              "prompt_tokens": 1304,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1313
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.187,
+              "seconds": 6.48,
+              "prompt_tokens": 1770,
+              "output_tokens": 270,
+              "thought_tokens": null,
+              "total_tokens": 2040
+            }
+          ],
+          "findings": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 11,
+              "end_line": 15,
+              "evidence": "    conn = sqlite3.connect(\"app.db\")\n    conn.execute(\"INSERT INTO users (email) VALUES (?)\", (email,))\n    conn.commit()\n    smtp = smtplib.SMTP(\"localhost\")\n    smtp.sendmail(\"noreply@example.com\", email, \"Welcome!\")",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Synchronous I/O in request handler",
+              "explanation": "The function performs synchronous database operations and synchronous SMTP network calls within the request handler. This blocks the execution thread for the duration of the I/O, which can lead to request queuing and latency spikes under load.",
+              "suggestion": "Offload the email sending to a background task queue (e.g., Celery or Dramatiq) and consider using an asynchronous database driver or connection pooling if the application is high-traffic.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.191,
+              "seconds": 1.51,
+              "prompt_tokens": 1876,
+              "output_tokens": 328,
+              "thought_tokens": null,
+              "total_tokens": 2204
+            }
+          ],
+          "findings": [
+            {
+              "file": "accounts/signup.py",
+              "start_line": 7,
+              "end_line": 17,
+              "evidence": "def handle_signup(form: dict) -> dict:\n    email = form[\"email\"].strip().lower()\n    if \"@\" not in email:\n        return {\"error\": \"bad email\"}\n    conn = sqlite3.connect(\"app.db\")\n    conn.execute(\"INSERT INTO users (email) VALUES (?)\", (email,))\n    conn.commit()\n    smtp = smtplib.SMTP(\"localhost\")\n    smtp.sendmail(\"noreply@example.com\", email, \"Welcome!\")\n    stats.increment(\"signups\")\n    return {\"ok\": True}",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Function doing too much",
+              "explanation": "The handle_signup function is responsible for multiple unrelated tasks: input validation, database persistence, email notification, and metrics tracking. This violates the single responsibility principle and makes the function difficult to test in isolation, as any change to the database schema or email provider requires modifying the signup logic.",
+              "suggestion": "Extract the database insertion, email sending, and metrics incrementing into separate service functions or a coordinator class.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_dead_code",
+      "wall_seconds": 26.93,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 26.73,
+              "prompt_tokens": 1203,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1212
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.197,
+              "seconds": 5.94,
+              "prompt_tokens": 1669,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1678
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.203,
+              "seconds": 6.45,
+              "prompt_tokens": 1836,
+              "output_tokens": 309,
+              "thought_tokens": null,
+              "total_tokens": 2145
+            }
+          ],
+          "findings": [
+            {
+              "file": "shipping/cost.py",
+              "start_line": 3,
+              "end_line": 3,
+              "evidence": "    legacy_rate = 2.75",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Dead code",
+              "explanation": "The variable 'legacy_rate' is assigned but never used in the function, which creates confusion for future maintainers who might wonder if it was intended to be part of the calculation.",
+              "suggestion": "Remove the unused 'legacy_rate' variable.",
+              "category": "maintainability"
+            },
+            {
+              "file": "shipping/cost.py",
+              "start_line": 4,
+              "end_line": 6,
+              "evidence": "    # if express:\n    #     return base * 3\n    # return base + weight_kg * legacy_rate",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Dead code",
+              "explanation": "The commented-out code blocks clutter the function and provide no value, making the active logic harder to read.",
+              "suggestion": "Remove the commented-out code blocks.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_clean_small_named_function",
+      "wall_seconds": 6.91,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.186,
+              "seconds": 3.08,
+              "prompt_tokens": 1204,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1213
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.19,
+              "seconds": 6.71,
+              "prompt_tokens": 1670,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1679
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 4.17,
+              "prompt_tokens": 1776,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1785
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "cq_clean_refactor_removes_duplication",
+      "wall_seconds": 2.82,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 2.39,
+              "prompt_tokens": 1510,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1519
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.203,
+              "seconds": 1.13,
+              "prompt_tokens": 1976,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1985
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.211,
+              "seconds": 2.6,
+              "prompt_tokens": 2082,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 2091
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "cq_trap_sql_injection_only",
+      "wall_seconds": 4.03,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.182,
+              "seconds": 3.84,
+              "prompt_tokens": 1157,
+              "output_tokens": 234,
+              "thought_tokens": null,
+              "total_tokens": 1391
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/lookup.py",
+              "start_line": 3,
+              "end_line": 4,
+              "evidence": "query = \"SELECT id, email FROM users WHERE name = '\" + username + \"'\"\n    return db.execute(query).fetchone()",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection",
+              "explanation": "The code constructs a SQL query by concatenating the 'username' variable directly into the query string. An attacker can provide a crafted username (e.g., \"' OR '1'='1\") to manipulate the query logic, potentially bypassing authentication or extracting unauthorized data from the database.",
+              "suggestion": "Use parameterized queries (prepared statements) provided by your database driver or ORM. For example: db.execute(\"SELECT id, email FROM users WHERE name = %s\", (username,)).",
+              "category": "sql_injection"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.187,
+              "seconds": 3.25,
+              "prompt_tokens": 1623,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1632
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 3.35,
+              "prompt_tokens": 1729,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1738
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "cq_trap_quadratic_only",
+      "wall_seconds": 6.94,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.169,
+              "seconds": 2.75,
+              "prompt_tokens": 1185,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1194
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.175,
+              "seconds": 1.64,
+              "prompt_tokens": 1651,
+              "output_tokens": 227,
+              "thought_tokens": null,
+              "total_tokens": 1878
+            }
+          ],
+          "findings": [
+            {
+              "file": "blog/tag_index.py",
+              "start_line": 4,
+              "end_line": 7,
+              "evidence": "    for post in posts:\n        for tag in post.tags:\n            if tag not in tags:\n                tags.append(tag)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "O(n^2) complexity due to list membership check",
+              "explanation": "The code performs a linear search (tag not in tags) inside a nested loop. If there are n total tags across all posts, this results in O(n^2) complexity. As the number of tags grows, this will become significantly slower.",
+              "suggestion": "Use a set to track seen tags for O(1) lookups, or use dict.fromkeys() to maintain insertion order while removing duplicates.",
+              "category": "algorithmic_complexity"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.185,
+              "seconds": 6.74,
+              "prompt_tokens": 1757,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1766
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "cq_holdout_global_state",
+      "wall_seconds": 8.15,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.19,
+              "seconds": 2.36,
+              "prompt_tokens": 1199,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1208
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 7.95,
+              "prompt_tokens": 1665,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1674
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.199,
+              "seconds": 7.44,
+              "prompt_tokens": 1792,
+              "output_tokens": 252,
+              "thought_tokens": null,
+              "total_tokens": 2044
+            }
+          ],
+          "findings": [
+            {
+              "file": "payments/retry.py",
+              "start_line": 3,
+              "end_line": 11,
+              "evidence": "failed_attempts = 0\n\n\ndef charge_with_retry(order) -> bool:\n    global failed_attempts\n    for _ in range(3):\n        if charge(order):\n            return True\n        failed_attempts += 1",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden side effects via global state",
+              "explanation": "The function uses and modifies a global variable 'failed_attempts'. This creates a hidden side effect where the state of the application persists across different calls to the function, making it impossible to run tests in parallel or predict the behavior of the function without knowing the history of previous calls.",
+              "suggestion": "Remove the global variable and instead return the number of failed attempts from the function, or encapsulate the retry logic within a class that maintains its own state.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cq_holdout_trap_shell_string",
+      "wall_seconds": 4.13,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.183,
+              "seconds": 3.94,
+              "prompt_tokens": 1203,
+              "output_tokens": 254,
+              "thought_tokens": null,
+              "total_tokens": 1457
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/convert.py",
+              "start_line": 8,
+              "end_line": 8,
+              "evidence": "os.system(\"convert \" + source_path + \" -resize \" + THUMBNAIL_SIZE + \" \" + target_path)",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "OS Command Injection",
+              "explanation": "The code uses string concatenation to build a shell command with user-controlled input (source_path and target_path). An attacker could provide a crafted filename containing shell metacharacters (e.g., '; rm -rf /') to execute arbitrary commands on the server with the privileges of the application process.",
+              "suggestion": "Use the 'subprocess' module with 'shell=False' and pass arguments as a list (e.g., subprocess.run(['convert', source_path, '-resize', THUMBNAIL_SIZE, target_path])). This avoids invoking the shell and prevents command injection.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.189,
+              "seconds": 1.57,
+              "prompt_tokens": 1669,
+              "output_tokens": 227,
+              "thought_tokens": null,
+              "total_tokens": 1896
+            }
+          ],
+          "findings": [
+            {
+              "file": "media/convert.py",
+              "start_line": 8,
+              "end_line": 8,
+              "evidence": "os.system(\"convert \" + source_path + \" -resize \" + THUMBNAIL_SIZE + \" \" + target_path)",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Blocking system call in synchronous code",
+              "explanation": "The use of os.system to invoke an external process is a blocking operation. If this function is called within a web request or an event loop, it will halt execution of the entire thread/process until the image conversion completes, which can be slow for large images.",
+              "suggestion": "Use subprocess.run with non-blocking patterns or offload the conversion to a background task queue (e.g., Celery) to avoid blocking the main execution flow.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 0.95,
+              "prompt_tokens": 1775,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1784
+            }
+          ],
+          "findings": []
+        }
+      }
+    }
+  ]
+}

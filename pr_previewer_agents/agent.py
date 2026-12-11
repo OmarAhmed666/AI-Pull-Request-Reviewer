@@ -72,7 +72,7 @@ class BranchGuard(BaseAgent):
             )
 
 
-def _guarded(reviewer: LlmAgent) -> BranchGuard:
+def guarded(reviewer: LlmAgent) -> BranchGuard:
     return BranchGuard(
         name=f"{reviewer.name}Branch",
         description=f"Failure isolation for {reviewer.name}.",
@@ -84,7 +84,7 @@ REVIEWERS = (security_agent, performance_agent, code_quality_agent)
 
 parallel_reviewers = ParallelAgent(
     name="ParallelPRReviewers",
-    sub_agents=[_guarded(reviewer) for reviewer in REVIEWERS],
+    sub_agents=[guarded(reviewer) for reviewer in REVIEWERS],
 )
 
 # ADK looks for this name (`adk web`, `adk run`).

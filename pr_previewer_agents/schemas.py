@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -51,6 +51,8 @@ class CodeQualityCategory(StrEnum):
     READABILITY = "readability"
     DESIGN = "design"
     DUPLICATION = "duplication"
+    MAGIC_VALUE = "magic_value"
+    ERROR_HANDLING = "error_handling"
     MAINTAINABILITY = "maintainability"
     OTHER_QUALITY = "other_quality"
 
@@ -64,7 +66,12 @@ class PerformanceFinding(FindingBase):
 
 
 class CodeQualityFinding(FindingBase):
-    category: CodeQualityCategory
+    category: CodeQualityCategory = Field(
+        description="magic_value: an unexplained number in a calculation or threshold. "
+        "error_handling: code that catches an error and hides it. duplication: logic written twice. "
+        "naming: unclear names. design: a function doing too much, or hidden side effects. "
+        "maintainability: dead or commented-out code."
+    )
 
 
 class SecurityReport(BaseModel):
@@ -104,8 +111,12 @@ ReportT = TypeVar("ReportT", bound=BaseModel)
 
 
 class AgentResult(BaseModel, Generic[ReportT]):
-    """status=ok carries a report (empty findings = no issues); status=error carries an error."""
+    """status=ok carries a report (empty findings = no issues); status=error carries an error.
+
+    suppressed lists findings the scope check removed from the report, each with its reason.
+    """
 
     status: AgentStatus
     report: ReportT | None = None
     error: AgentError | None = None
+    suppressed: list[dict[str, Any]] = Field(default_factory=list)

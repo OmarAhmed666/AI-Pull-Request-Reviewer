@@ -1,2 +1,6 @@
 google-adk==2.15.1
 python-dotenv==1.0.1
+ruff==0.17.6
+fastapi==0.165.0
+uvicorn==0.34.0
+httpx==0.28.1

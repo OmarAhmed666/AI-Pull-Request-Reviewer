@@ -1,0 +1,71 @@
+# Runs the offline tests, builds the Docker image and starts it, so a broken image is
+# found before a host builds it. It uses no secrets and makes no Gemini calls.
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    # Pinned: ubuntu-latest moves to a newer image over time.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Offline tests
+        env:
+          LLM_MODEL: test-model # a placeholder: the tests use fake models
+        run: >
+          python -W ignore -m unittest
+          app.test_app
+          pr_previewer_agents.test_scope_check
+          pr_previewer_agents.test_parallel_review
+          evals.test_system_eval
+          evals.test_evals
+
+      - name: Build the Docker image
+        run: docker build -t pr-reviewer:ci .
+
+      - name: Start the image and check it
+        run: |
+          set -euo pipefail
+          # No GOOGLE_API_KEY on purpose: starting and answering /health must not need it.
+          docker run -d --name reviewer -p 8080:8080 -e PORT=8080 -e LLM_MODEL=test-model pr-reviewer:ci
+
+          ready=""
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then ready=yes; break; fi
+            sleep 2
+          done
+          [ -n "$ready" ] || { echo "The service did not answer /health"; exit 1; }
+
+          curl -fsS http://127.0.0.1:8080/ | grep -q "AI Pull Request Reviewer"
+          curl -fsS -o /dev/null http://127.0.0.1:8080/static/app.js
+
+          # It must not run as root.
+          user_id="$(docker exec reviewer id -u)"
+          echo "The container runs as user id $user_id"
+          [ "$user_id" != "0" ]
+
+      - name: Show the container log if something failed
+        if: failure()
+        run: docker logs reviewer || true
