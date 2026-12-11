@@ -85,6 +85,21 @@ performance reported "blocking calls" in code that was not async.
   where the code checks cannot run. Expect lower scores there.
 - The expected issues and the duplicate judgments were written by one reviewer (an AI assistant).
 
+## Real pull requests
+
+The test cases are new files, so Python can read them whole. A real diff usually shows only pieces of a file. On six
+recent pull requests from Flask, HTTPX and Requests, **only 2 of 8 changed Python files could be read** (both version
+files). For the other files there are no Ruff hints and the code checks do not run, so the 0.98 above does not apply
+to them. Reading the full new version of each changed file would be needed for that; it is not built yet.
+
+`run_real_prs.py` runs the three agents on public pull requests and records what they say, for a person to judge:
+
+```powershell
+python -m evals.run_real_prs pallets/flask#6133 psf/requests#6767
+```
+
+The diff is untrusted input: it is parsed, never executed, and file paths that leave the temporary folder are skipped.
+
 ## Files
 
 | File | What it does |
@@ -98,6 +113,7 @@ performance reported "blocking calls" in code that was not async.
 | `run_system_eval.py` | all three agents together, with time and tokens |
 | `system_report.py` | writes the reports; makes no model calls |
 | `scorecard.py` | the case-level table |
+| `run_real_prs.py` | the three agents on real public pull requests |
 | `system_adjudications.json` | which findings from two agents describe the same problem |
 | `results/` | the saved answers of every run |
 | `reports/` | the reports built from those answers |

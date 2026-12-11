@@ -1,10 +1,13 @@
 """Offline tests for the code-enforced scope rules (no model, no network)."""
 
+import tempfile
 import unittest
+from pathlib import Path
 from textwrap import dedent
 from types import SimpleNamespace
 
 from .scope_check import split_out_of_scope
+from .static_analysis import static_hints
 
 
 def new_file(source: str, path: str = "app.py") -> tuple[str, int]:
@@ -93,6 +96,31 @@ class PerformanceRules(unittest.TestCase):
         self.assertFalse(kept("performance", "unbounded_memory", default))
         cache = "_c = {}\n\ndef get(k):\n    _c[k] = load(k)\n    return _c[k]"
         self.assertTrue(kept("performance", "unbounded_memory", cache))
+
+
+class UntrustedDiffs(unittest.TestCase):
+    """The diff comes from a stranger: its files must never run or leave the temp folder."""
+
+    def test_a_ruff_py_in_the_diff_is_not_executed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "ran.txt"
+            code = f'import pathlib; pathlib.Path(r"{marker}").write_text("x")'
+            diff, _ = new_file(code, "ruff.py")
+            static_hints(diff)
+            self.assertFalse(marker.exists())
+
+    def test_a_path_leaving_the_temp_folder_is_skipped(self):
+        name = "untrusted_path_probe.py"
+        outside = Path(tempfile.gettempdir()) / name
+        outside.unlink(missing_ok=True)
+        diff, _ = new_file("x = 1", f"../{name}")
+        hints = static_hints(diff)
+        self.assertFalse(outside.exists())
+        self.assertIn("unsafe file path", hints["code_quality_static_analysis"])
+
+    def test_hints_still_work_in_isolated_mode(self):
+        diff, _ = new_file("def f():\n    unused = 1")
+        self.assertIn("F841", static_hints(diff)["code_quality_static_analysis"])
 
 
 class Safety(unittest.TestCase):

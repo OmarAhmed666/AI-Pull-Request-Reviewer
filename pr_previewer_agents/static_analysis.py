@@ -8,6 +8,11 @@ rebuilt from the hunks, with unknown lines left blank so line numbers stay
 exact. Files that do not parse that way are skipped. Only results on added
 lines are kept, matching the reviewers' "added and modified lines" scope.
 Hints are leads for the LLM, never findings by themselves.
+
+The diff is untrusted input. Its files are only ever parsed, never imported or
+run: the tool starts in isolated mode (-I), so a "ruff.py" in the pull request
+cannot replace the real tool, and a path that leaves the temporary folder is
+skipped.
 """
 
 import ast
@@ -106,7 +111,7 @@ def python_files_in_diff(diff: str) -> list[FileView]:
 
 def _run_tool(args: list[str], cwd: Path) -> str:
     result = subprocess.run(
-        [sys.executable, "-m", *args],
+        [sys.executable, "-I", "-m", *args],  # -I: never import modules from the diff's folder
         cwd=cwd, capture_output=True, text=True, timeout=TOOL_TIMEOUT_SECONDS, check=False,
     )
     return result.stdout
@@ -123,6 +128,11 @@ def _ruff(root: Path, paths: list[str]) -> list[Hint]:
              item["location"]["row"], "ruff", item["code"], item["message"])
         for item in json.loads(out or "[]")
     ]
+
+
+def _inside(root: Path, relative: str) -> bool:
+    """Whether root / relative stays inside root (no "..", absolute path, or drive)."""
+    return (root / relative).resolve().is_relative_to(root) and not Path(relative).anchor
 
 
 def static_hints(diff: str, tools: tuple[str, ...] = ALL_TOOLS) -> dict[str, str]:
@@ -146,13 +156,16 @@ def static_hints(diff: str, tools: tuple[str, ...] = ALL_TOOLS) -> dict[str, str
     hints: list[Hint] = []
     if parseable:
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
+            for view in [v for v in parseable if not _inside(root, v.path)]:
+                parseable.remove(view)
+                notes.append(f"- {view.path}: skipped, unsafe file path.")
             for view in parseable:
                 target = root / view.path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(view.source(), encoding="utf-8")
             paths = [view.path for view in parseable]
-            if "ruff" in tools:
+            if "ruff" in tools and parseable:
                 try:
                     hints += _ruff(root, paths)
                 except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
