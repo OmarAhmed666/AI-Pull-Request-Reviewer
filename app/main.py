@@ -21,9 +21,11 @@ from pydantic import BaseModel, Field
 from pr_previewer_agents.execution import review_diff
 
 from .github import FetchError, fetch_diff, parse_pr_url, prepare_diff
+from .limits import LimitExceeded, UsageLimiter, visitor_id
 
 STATIC = Path(__file__).with_name("static")
 logger = logging.getLogger(__name__)
+limiter = UsageLimiter()  # in memory only: the service stays stateless
 
 app = FastAPI(title="AI Pull Request Reviewer", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -57,6 +59,12 @@ async def fetch_error(_: Request, exc: FetchError) -> JSONResponse:
     return JSONResponse({"detail": exc.message}, status_code=exc.status)
 
 
+@app.exception_handler(LimitExceeded)
+async def limit_exceeded(_: Request, exc: LimitExceeded) -> JSONResponse:
+    # Our own limit, not Gemini's: no model call was made and nothing is retried.
+    return JSONResponse({"detail": exc.message}, status_code=429, headers={"Retry-After": str(exc.retry_after)})
+
+
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
@@ -68,7 +76,7 @@ async def index() -> FileResponse:
 
 
 @app.post("/api/review")
-async def review(body: ReviewRequest, client: httpx.AsyncClient = Depends(http_client)):
+async def review(request: Request, body: ReviewRequest, client: httpx.AsyncClient = Depends(http_client)):
     pr = parse_pr_url(body.pr_url)
     prepared = prepare_diff(await fetch_diff(client, pr))
     if not prepared.text:
@@ -76,9 +84,13 @@ async def review(body: ReviewRequest, client: httpx.AsyncClient = Depends(http_c
         raise FetchError(422, "This pull request has no reviewable changes (only lock, generated, or binary files).")
 
     try:
-        reports = await asyncio.wait_for(review_diff(prepared.text), review_timeout())
+        # Counted only now, right before the model calls: earlier failures cost the visitor nothing.
+        with limiter.reserve(visitor_id(request)):
+            reports = await asyncio.wait_for(review_diff(prepared.text), review_timeout())
     except asyncio.TimeoutError:
         return JSONResponse({"detail": "The review took too long. Try again."}, status_code=504)
+    except LimitExceeded:
+        raise
     except Exception:  # agent failures are already inside the reports; this is anything else
         logger.exception("review failed")
         return JSONResponse({"detail": "The review failed on the server."}, status_code=500)

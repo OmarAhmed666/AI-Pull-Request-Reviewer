@@ -16,6 +16,7 @@ from pr_previewer_agents.agent import REVIEWERS
 from pr_previewer_agents.test_parallel_review import EMPTY_REPORT, CallTracker, StubModel, quota_error
 
 from .github import FetchError, parse_pr_url, prepare_diff
+from .limits import HOUR, LimitExceeded, UsageLimiter, visitor_id
 from .main import app, http_client
 
 PR = "https://github.com/octo/demo/pull/7"
@@ -66,6 +67,11 @@ class ApiTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("GITHUB_TOKEN", None)
+        for name in ("REVIEWS_PER_VISITOR_PER_HOUR", "REVIEWS_PER_DAY", "MAX_CONCURRENT_REVIEWS", "TRUSTED_PROXY_COUNT"):
+            os.environ.pop(name, None)
+        limits = mock.patch("app.main.limiter", UsageLimiter())  # every test starts with empty counters
+        limits.start()
+        self.addCleanup(limits.stop)
 
         def github(request: httpx.Request) -> httpx.Response:
             self.requests.append(request)
@@ -135,6 +141,112 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.post().status_code, 404)
         self.assertFalse([r for r in self.requests if "/pulls/" in r.url.path])
         self.assertEqual(self.tracker.calls, [])
+
+    def test_a_visitor_over_the_limit_gets_a_clear_429_and_no_model_call(self):
+        os.environ["REVIEWS_PER_VISITOR_PER_HOUR"] = "1"
+        # Requests that never reach the model do not use up the allowance.
+        self.assertEqual(self.post("https://example.com/x").status_code, 400)
+        self.diff = section("yarn.lock")
+        self.assertEqual(self.post().status_code, 422)
+        self.diff = section("app.py")
+
+        self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(len(self.tracker.calls), 3)
+        second = self.post()
+        self.assertEqual(second.status_code, 429)
+        self.assertIn("1 reviews per hour", second.json()["detail"])
+        self.assertGreaterEqual(int(second.headers["retry-after"]), 1)
+        self.assertEqual(len(self.tracker.calls), 3)  # the refused review made no model call
+
+    def test_the_daily_limit_applies_to_everyone(self):
+        os.environ["REVIEWS_PER_DAY"] = "2"
+        os.environ["TRUSTED_PROXY_COUNT"] = "1"
+        for visitor in ("1.1.1.1", "2.2.2.2"):
+            self.assertEqual(self.web.post("/api/review", json={"pr_url": PR}, headers={"x-forwarded-for": visitor}).status_code, 200)
+        third = self.web.post("/api/review", json={"pr_url": PR}, headers={"x-forwarded-for": "3.3.3.3"})
+        self.assertEqual(third.status_code, 429)
+        self.assertIn("daily review limit", third.json()["detail"])
+        self.assertEqual(len(self.tracker.calls), 6)
+
+
+class LimiterTests(unittest.TestCase):
+    def setUp(self):
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("REVIEWS_PER_VISITOR_PER_HOUR", "REVIEWS_PER_DAY", "MAX_CONCURRENT_REVIEWS", "TRUSTED_PROXY_COUNT"):
+            os.environ.pop(name, None)
+        self.now = 1000.0
+        self.limiter = UsageLimiter(clock=lambda: self.now)
+
+    def use(self, visitor):
+        with self.limiter.reserve(visitor):
+            pass
+
+    def test_five_reviews_an_hour_per_visitor_then_the_wait_is_explained(self):
+        for _ in range(5):
+            self.use("a")
+        with self.assertRaises(LimitExceeded) as caught:
+            self.use("a")
+        self.assertEqual(caught.exception.retry_after, HOUR)
+        self.assertIn("5 reviews per hour", caught.exception.message)
+        self.use("b")  # another visitor is not affected
+        self.now += HOUR
+        self.use("a")  # the hour has passed
+
+    def test_a_refused_request_is_not_counted(self):
+        os.environ["REVIEWS_PER_VISITOR_PER_HOUR"] = "1"
+        os.environ["REVIEWS_PER_DAY"] = "2"
+        self.use("a")
+        for _ in range(10):
+            with self.assertRaises(LimitExceeded):
+                self.use("a")
+        self.use("b")  # the daily count is still 1 after the refusals, so one more fits
+
+    def test_the_daily_limit_covers_all_visitors_and_frees_after_a_day(self):
+        os.environ["REVIEWS_PER_DAY"] = "3"
+        for visitor in ("a", "b", "c"):
+            self.use(visitor)
+        with self.assertRaises(LimitExceeded) as caught:
+            self.use("d")
+        self.assertEqual(caught.exception.retry_after, 24 * HOUR)
+        self.now += 24 * HOUR
+        self.use("d")
+
+    def test_only_two_reviews_run_at_once_and_a_slot_is_freed_even_after_an_error(self):
+        with self.limiter.reserve("a"), self.limiter.reserve("b"):
+            with self.assertRaises(LimitExceeded) as caught:
+                self.use("c")
+            self.assertIn("still running", caught.exception.message)
+        with self.assertRaises(RuntimeError), self.limiter.reserve("a"):
+            raise RuntimeError("the review crashed")
+        self.use("c")
+        with self.limiter.reserve("d"), self.limiter.reserve("e"):  # both slots free again
+            pass
+
+    def test_invalid_settings_fall_back_to_the_defaults(self):
+        os.environ["REVIEWS_PER_VISITOR_PER_HOUR"] = "many"
+        os.environ["REVIEWS_PER_DAY"] = "-4"
+        for _ in range(5):
+            self.use("a")
+        with self.assertRaises(LimitExceeded):
+            self.use("a")
+
+    def test_the_visitor_address_ignores_what_the_visitor_wrote_in_the_proxy_header(self):
+        from types import SimpleNamespace
+
+        def request(header=None):
+            return SimpleNamespace(client=SimpleNamespace(host="10.0.0.1"), headers={"x-forwarded-for": header} if header else {})
+
+        self.assertEqual(visitor_id(request("1.1.1.1, 2.2.2.2")), "10.0.0.1")  # no proxy trusted by default
+        os.environ["TRUSTED_PROXY_COUNT"] = "1"
+        # the visitor sent "9.9.9.9"; the proxy appended the address it really saw
+        self.assertEqual(visitor_id(request("9.9.9.9, 2.2.2.2")), "2.2.2.2")
+        os.environ["TRUSTED_PROXY_COUNT"] = "2"
+        self.assertEqual(visitor_id(request("1.1.1.1, 2.2.2.2")), "1.1.1.1")
+        os.environ["TRUSTED_PROXY_COUNT"] = "3"
+        self.assertEqual(visitor_id(request("1.1.1.1, 2.2.2.2")), "10.0.0.1")  # header too short: fall back
+        self.assertEqual(visitor_id(request()), "10.0.0.1")
 
 
 if __name__ == "__main__":
