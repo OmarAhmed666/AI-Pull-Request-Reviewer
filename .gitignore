@@ -3,3 +3,8 @@ __pycache__/
 .env
 .venv/
 .adk/
+
+# Saved eval runs and reports stay on this computer. The ones behind the README
+# numbers are committed; add another with "git add -f".
+evals/results/
+evals/reports/
