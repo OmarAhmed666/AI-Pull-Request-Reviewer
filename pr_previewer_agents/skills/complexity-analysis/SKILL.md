@@ -9,6 +9,7 @@ HOW TO ANALYZE COST
 3. Multiply by nesting: an O(n) operation inside a loop over n items is O(n^2) in total.
 4. Count I/O separately, as a number of calls in terms of n. One database query, HTTP request, or file read costs as much as thousands of in-memory operations, so I/O count usually decides severity.
 5. Compare with the best simple alternative (a set instead of a list, one batched query instead of one per item). Report only when the change is in a worse complexity class or makes more I/O calls than needed.
+6. Name the extra cost: more time, more memory, or more I/O calls. If you cannot name one, drop the finding. A crash, wrong result, race condition, or shared-state bug is not a cost.
 
 COST TABLE (Python)
 - O(1): dict and set lookup, insert, delete; list append, pop from the end, index by position.
@@ -31,6 +32,8 @@ MUST NOT FLAG
 - Work that is already batched (one query with IN, bulk insert) or already concurrent (asyncio.gather, a thread pool, an async client). Sending one request per item concurrently is not an I/O-in-a-loop problem.
 - Micro-optimizations: list comprehension versus loop, string formatting style, tiny constant-factor savings.
 - Correctness problems such as thread safety, race conditions, or wrong results. They are not performance findings, even inside concurrent code.
+- Blocking calls (sleep, synchronous HTTP, file or database I/O, starting a process) in ordinary, non-async code, including web request handlers and scripts. A blocking call is a finding only inside an async def function. This is about blocking only: an unbounded read or a query inside a loop is still a finding anywhere.
+- Mutable default arguments. They are a code quality problem, not memory growth.
 - Security, readability, naming, and structure problems. Other reviewers own those areas, even when the problem is obvious.
 
 USING STATIC ANALYSIS HINTS

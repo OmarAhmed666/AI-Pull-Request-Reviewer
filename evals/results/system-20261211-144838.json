@@ -1,0 +1,903 @@
+{
+  "kind": "system",
+  "set": "holdout2",
+  "started_at": "2026-12-11T12:44:00+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "configuration": {
+    "git_commit": "db79310",
+    "instruction_sha256": {
+      "security": "77bd9b907fb03cee",
+      "performance": "a4fb03405353ea4f",
+      "code_quality": "5d769a36113b6f41"
+    },
+    "cross_labels_sha256": "30e148eff5017141"
+  },
+  "cases_planned": 14,
+  "stopped_on_quota": false,
+  "cases": [
+    {
+      "id": "n2_sudoku_grid",
+      "wall_seconds": 5.36,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 2.639,
+              "seconds": 2.7,
+              "prompt_tokens": 1295,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1304
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 3.32,
+              "seconds": 1.63,
+              "prompt_tokens": 1723,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1732
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 3.358,
+              "seconds": 1.08,
+              "prompt_tokens": 1842,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1851
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "n2_client_settings",
+      "wall_seconds": 5.36,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.225,
+              "seconds": 5.13,
+              "prompt_tokens": 1327,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1336
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.232,
+              "seconds": 2.87,
+              "prompt_tokens": 1755,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1764
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.238,
+              "seconds": 1.77,
+              "prompt_tokens": 1874,
+              "output_tokens": 207,
+              "thought_tokens": null,
+              "total_tokens": 2081
+            }
+          ],
+          "findings": [
+            {
+              "file": "net/client.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "return httpx.Client(base_url=base_url, timeout=15, follow_redirects=True)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used for timeout",
+              "explanation": "The timeout value '15' is a magic number representing a business-level decision on request duration. If this timeout needs to be updated or synchronized with other network clients in the system, it must be manually changed in every location where it is defined.",
+              "suggestion": "Define a constant like DEFAULT_REQUEST_TIMEOUT = 15 at the module level and use it in the client configuration.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_not_found_response",
+      "wall_seconds": 7.79,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.184,
+              "seconds": 1.24,
+              "prompt_tokens": 1311,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1320
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.189,
+              "seconds": 7.59,
+              "prompt_tokens": 1739,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1748
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 1.0,
+              "prompt_tokens": 1858,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1867
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "n2_exchange_rate",
+      "wall_seconds": 1.69,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.221,
+              "seconds": 1.46,
+              "prompt_tokens": 1348,
+              "output_tokens": 238,
+              "thought_tokens": null,
+              "total_tokens": 1586
+            }
+          ],
+          "findings": [
+            {
+              "file": "finance/rates.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "response = httpx.get(f\"https://rates.example.com/latest/{currency}\", timeout=5)",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Potential Path Traversal / SSRF via URL construction",
+              "explanation": "The currency parameter is directly interpolated into the URL string. If the 'currency' input is not strictly validated (e.g., allowed to contain characters like '../'), an attacker could manipulate the URL path to access unintended endpoints on the rates.example.com server or potentially other internal services if the host is misconfigured.",
+              "suggestion": "Validate the 'currency' input against a strict allowlist of expected currency codes (e.g., regex '^[A-Z]{3}$') before using it in the URL.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.23,
+              "seconds": 1.22,
+              "prompt_tokens": 1776,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1785
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.24,
+              "seconds": 1.07,
+              "prompt_tokens": 1895,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1904
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "n2_test_expectation",
+      "wall_seconds": 18.83,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.194,
+              "seconds": 1.12,
+              "prompt_tokens": 1325,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1334
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.202,
+              "seconds": 4.92,
+              "prompt_tokens": 1753,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1762
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.211,
+              "seconds": 18.61,
+              "prompt_tokens": 1902,
+              "output_tokens": 200,
+              "thought_tokens": null,
+              "total_tokens": 2102
+            }
+          ],
+          "findings": [
+            {
+              "file": "tests/test_invoice.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "    assert invoice_total(6000) == 5580.0",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used in business logic test",
+              "explanation": "The value 5580.0 represents a calculated result based on a specific discount rule. Hardcoding this value makes it difficult to understand the underlying business logic and requires manual updates to the test if the discount rate or threshold changes.",
+              "suggestion": "Define a constant for the expected discounted total or calculate it using the discount rate constant to make the business rule explicit.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_inline_thresholds",
+      "wall_seconds": 3.53,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.177,
+              "seconds": 0.92,
+              "prompt_tokens": 1319,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1328
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.185,
+              "seconds": 3.34,
+              "prompt_tokens": 1747,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1756
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.191,
+              "seconds": 1.45,
+              "prompt_tokens": 1892,
+              "output_tokens": 229,
+              "thought_tokens": null,
+              "total_tokens": 2121
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/invoice.py",
+              "start_line": 2,
+              "end_line": 4,
+              "evidence": "    if subtotal > 5000:\n        return subtotal * 0.93\n    return subtotal * 1.14",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic values in business logic",
+              "explanation": "The values 5000, 0.93, and 1.14 are business rules (threshold and multipliers) hardcoded directly into the logic. If these values need to be updated or used in other parts of the application, it will be difficult to track them down and ensure consistency.",
+              "suggestion": "Define these values as named constants at the module level, such as DISCOUNT_THRESHOLD, DISCOUNT_RATE, and TAX_RATE.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_rate_as_argument",
+      "wall_seconds": 1.98,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.175,
+              "seconds": 1.62,
+              "prompt_tokens": 1319,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1328
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.181,
+              "seconds": 1.79,
+              "prompt_tokens": 1747,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1756
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.185,
+              "seconds": 1.58,
+              "prompt_tokens": 1866,
+              "output_tokens": 205,
+              "thought_tokens": null,
+              "total_tokens": 2071
+            }
+          ],
+          "findings": [
+            {
+              "file": "payouts/fees.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "    return apply_rate(amount, 0.0275)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used for fee calculation",
+              "explanation": "The value 0.0275 represents a business fee rate but is hardcoded as a magic number. If the fee rate changes, it must be updated in every location where this literal is used, which is error-prone.",
+              "suggestion": "Define a named constant like PAYOUT_FEE_RATE = 0.0275 at the module level and use that constant in the function.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_open_url",
+      "wall_seconds": 9.96,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.175,
+              "seconds": 9.77,
+              "prompt_tokens": 1353,
+              "output_tokens": 262,
+              "thought_tokens": null,
+              "total_tokens": 1615
+            }
+          ],
+          "findings": [
+            {
+              "file": "web/preview.py",
+              "start_line": 9,
+              "end_line": 10,
+              "evidence": "target = request.args[\"url\"]\n    return requests.get(target, timeout=5).text",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Server-Side Request Forgery (SSRF)",
+              "explanation": "The application takes a user-provided URL from the 'url' query parameter and performs a GET request to it without any validation or allowlisting. An attacker can use this to probe internal network services, access metadata services (like AWS/GCP instance metadata), or perform unauthorized requests on behalf of the server.",
+              "suggestion": "Implement a strict allowlist of permitted domains or IP addresses. Avoid making requests to internal network ranges (e.g., 127.0.0.1, 169.254.169.254, 10.0.0.0/8).",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.179,
+              "seconds": 1.92,
+              "prompt_tokens": 1781,
+              "output_tokens": 198,
+              "thought_tokens": null,
+              "total_tokens": 1979
+            }
+          ],
+          "findings": [],
+          "suppressed": [
+            {
+              "reason": "A blocking call is in scope only inside an async function.",
+              "finding": {
+                "file": "web/preview.py",
+                "start_line": 10,
+                "end_line": 10,
+                "evidence": "return requests.get(target, timeout=5).text",
+                "severity": "high",
+                "confidence": "high",
+                "title": "Synchronous I/O in request handler",
+                "explanation": "The code uses the synchronous 'requests' library inside a Flask route. This blocks the entire worker process while waiting for the external HTTP response, which can lead to thread exhaustion and poor scalability under load.",
+                "suggestion": "Use an asynchronous HTTP client like 'httpx' or 'aiohttp' and define the route as 'async def' to avoid blocking the event loop or worker threads.",
+                "category": "blocking_call"
+              }
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.184,
+              "seconds": 6.84,
+              "prompt_tokens": 1900,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1909
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "n2_quota_default",
+      "wall_seconds": 8.16,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.184,
+              "seconds": 7.97,
+              "prompt_tokens": 1319,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1328
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.188,
+              "seconds": 5.07,
+              "prompt_tokens": 1747,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1756
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.193,
+              "seconds": 6.44,
+              "prompt_tokens": 1881,
+              "output_tokens": 208,
+              "thought_tokens": null,
+              "total_tokens": 2089
+            }
+          ],
+          "findings": [
+            {
+              "file": "accounts/quota.py",
+              "start_line": 2,
+              "end_line": 5,
+              "evidence": "    try:\n        return store.get_quota(user_id)\n    except Exception:\n        return 0",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden error by swallowing exception",
+              "explanation": "The code catches all exceptions and returns a default value of 0. This masks potential issues such as database connection failures, configuration errors, or unexpected API changes, making it difficult to debug why a user's quota is reported as zero.",
+              "suggestion": "Remove the try-except block to allow exceptions to propagate, or catch only specific expected exceptions and log the error before returning the default value.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_ignored_signature",
+      "wall_seconds": 3.0,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.205,
+              "seconds": 2.79,
+              "prompt_tokens": 1335,
+              "output_tokens": 276,
+              "thought_tokens": null,
+              "total_tokens": 1611
+            }
+          ],
+          "findings": [
+            {
+              "file": "auth/roles.py",
+              "start_line": 1,
+              "end_line": 6,
+              "evidence": "def is_admin(token: str, verifier) -> bool:\n    try:\n        verifier.verify_signature(token)\n    except Exception:\n        pass\n    return verifier.claims(token).get(\"role\") == \"admin\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Authentication Bypass via Swallowed Exception",
+              "explanation": "The function attempts to verify a token signature but catches and ignores all exceptions. If the signature verification fails (e.g., due to an invalid or tampered token), the function proceeds to extract claims from the unverified token and returns a boolean based on those claims. This allows an attacker to provide an arbitrary token with a 'role: admin' claim to bypass authentication.",
+              "suggestion": "Do not ignore exceptions during signature verification. If verification fails, the function should immediately return False or raise an authentication error. Never trust claims from a token that has not been successfully verified.",
+              "category": "other_security"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.21,
+              "seconds": 1.57,
+              "prompt_tokens": 1763,
+              "output_tokens": 262,
+              "thought_tokens": null,
+              "total_tokens": 2025
+            }
+          ],
+          "findings": [
+            {
+              "file": "auth/roles.py",
+              "start_line": 3,
+              "end_line": 6,
+              "evidence": "verifier.verify_signature(token)\n    except Exception:\n        pass\n    return verifier.claims(token).get(\"role\") == \"admin\"",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Redundant cryptographic verification calls",
+              "explanation": "The code calls verifier.verify_signature(token) and then immediately calls verifier.claims(token). Assuming these methods involve cryptographic operations or network lookups, calling them separately is inefficient. If claims() internally verifies the token, the first call is redundant. If not, the current structure performs the verification logic twice if the verifier implementation is not caching the result.",
+              "suggestion": "Check if verifier.claims(token) performs verification internally. If so, remove the explicit verify_signature call. If not, ensure the verifier implementation caches the result of the signature verification to avoid redundant computation.",
+              "category": "other_performance"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.215,
+              "seconds": 1.47,
+              "prompt_tokens": 1934,
+              "output_tokens": 193,
+              "thought_tokens": null,
+              "total_tokens": 2127
+            }
+          ],
+          "findings": [
+            {
+              "file": "auth/roles.py",
+              "start_line": 2,
+              "end_line": 5,
+              "evidence": "    try:\n        verifier.verify_signature(token)\n    except Exception:\n        pass",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden error due to swallowed exception",
+              "explanation": "The code catches all exceptions during signature verification and silently ignores them. This makes it impossible to distinguish between an invalid signature, a network error, or a configuration issue, making debugging significantly harder.",
+              "suggestion": "Remove the try-except block and allow the exception to propagate to the caller, or log the specific exception before returning a default value.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_sent_counter",
+      "wall_seconds": 6.22,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.22,
+              "seconds": 1.46,
+              "prompt_tokens": 1327,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1336
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.225,
+              "seconds": 5.29,
+              "prompt_tokens": 1755,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1764
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.229,
+              "seconds": 5.98,
+              "prompt_tokens": 1896,
+              "output_tokens": 257,
+              "thought_tokens": null,
+              "total_tokens": 2153
+            }
+          ],
+          "findings": [
+            {
+              "file": "mail/send.py",
+              "start_line": 1,
+              "end_line": 7,
+              "evidence": "_total_sent = 0\n\ndef send(message, transport) -> None:\n    global _total_sent\n    transport.deliver(message)\n    _total_sent += 1",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden side effect via global state",
+              "explanation": "The function 'send' modifies a module-level global variable '_total_sent'. This creates a hidden side effect that makes the function harder to test in isolation, as the state persists between calls and across different parts of the application, potentially leading to race conditions or incorrect metrics if the module is imported in multiple contexts.",
+              "suggestion": "Encapsulate the state within a class (e.g., a 'MailSender' class) that maintains the count as an instance attribute, or pass a mutable container object to the function if tracking is required.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_query_per_member",
+      "wall_seconds": 1.9,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.209,
+              "seconds": 1.07,
+              "prompt_tokens": 1331,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1340
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.215,
+              "seconds": 1.68,
+              "prompt_tokens": 1759,
+              "output_tokens": 223,
+              "thought_tokens": null,
+              "total_tokens": 1982
+            }
+          ],
+          "findings": [
+            {
+              "file": "teams/names.py",
+              "start_line": 3,
+              "end_line": 4,
+              "evidence": "    for member_id in member_ids:\n        names.append(db.fetch_one(\"SELECT name FROM members WHERE id = ?\", member_id))",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 database query pattern",
+              "explanation": "The code executes one database query for every member ID in the list. If there are n member IDs, this results in n database round-trips, which is inefficient compared to a single batched query.",
+              "suggestion": "Use a single query with an IN clause, such as 'SELECT name FROM members WHERE id IN (?)', and pass the list of member IDs to fetch all names at once.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.221,
+              "seconds": 1.0,
+              "prompt_tokens": 1878,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1887
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "n2_leftover_code",
+      "wall_seconds": 3.87,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.251,
+              "seconds": 3.17,
+              "prompt_tokens": 1330,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1339
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.259,
+              "seconds": 1.19,
+              "prompt_tokens": 1758,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1767
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.267,
+              "seconds": 3.6,
+              "prompt_tokens": 1909,
+              "output_tokens": 166,
+              "thought_tokens": null,
+              "total_tokens": 2075
+            }
+          ],
+          "findings": [
+            {
+              "file": "orders/labels.py",
+              "start_line": 3,
+              "end_line": 4,
+              "evidence": "# prefix = \"ORDER\"\n    # return prefix + str(order.id)",
+              "severity": "low",
+              "confidence": "high",
+              "title": "Dead code",
+              "explanation": "The code contains commented-out logic that is no longer in use, which clutters the codebase and creates confusion about whether the commented-out approach was intended to be kept for future use.",
+              "suggestion": "Remove the commented-out lines entirely.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2_month_close",
+      "wall_seconds": 4.95,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.22,
+              "seconds": 4.65,
+              "prompt_tokens": 1431,
+              "output_tokens": 244,
+              "thought_tokens": null,
+              "total_tokens": 1675
+            }
+          ],
+          "findings": [
+            {
+              "file": "reports/close.py",
+              "start_line": 5,
+              "end_line": 7,
+              "evidence": "    with open(\"reports/month.csv\", \"w\") as out:\n        for customer, total in totals.items():\n            out.write(f\"{customer},{total}\n\")",
+              "severity": "medium",
+              "confidence": "medium",
+              "title": "Potential CSV Injection",
+              "explanation": "The code writes customer data directly into a CSV file without sanitization. If the 'customer' field contains malicious characters (e.g., '=', '+', '-', '@'), it could lead to CSV injection (formula injection) when the file is opened in spreadsheet software like Excel or Google Sheets, potentially executing arbitrary commands or exfiltrating data.",
+              "suggestion": "Sanitize the 'customer' string by prefixing any field starting with '=', '+', '-', or '@' with a single quote (').",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.225,
+              "seconds": 4.71,
+              "prompt_tokens": 1859,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1868
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.23,
+              "seconds": 1.98,
+              "prompt_tokens": 1978,
+              "output_tokens": 335,
+              "thought_tokens": null,
+              "total_tokens": 2313
+            }
+          ],
+          "findings": [
+            {
+              "file": "reports/close.py",
+              "start_line": 1,
+              "end_line": 9,
+              "evidence": "def close_month(db, mailer, orders, month: str) -> None:\n    totals = {}\n    for order in orders:\n        totals[order.customer] = totals.get(order.customer, 0) + order.amount\n    with open(\"reports/month.csv\", \"w\") as out:\n        for customer, total in totals.items():\n            out.write(f\"{customer},{total}\\n\")\n    mailer.send(\"finance@example.com\", f\"Report for {month} is ready\")\n    db.execute(\"UPDATE months SET closed = 1 WHERE month = ?\", (month,))",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Function doing too much",
+              "explanation": "The function close_month handles three distinct responsibilities: calculating financial totals, writing a CSV file to the filesystem, and updating the database state. This makes the function difficult to test in isolation, as a unit test for the calculation logic would require mocking both the filesystem and the database.",
+              "suggestion": "Extract the logic into separate functions: one for calculating totals, one for generating the CSV report, and one for updating the database status.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

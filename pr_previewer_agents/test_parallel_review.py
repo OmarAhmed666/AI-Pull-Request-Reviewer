@@ -315,6 +315,38 @@ class StaticAnalysisTests(unittest.TestCase):
         self.assertIn("x.py: skipped", static_hints(diff)["performance_static_analysis"])
 
 
+class ScopeCheckTests(unittest.TestCase):
+    def finding(self, category="blocking_call", line=3):
+        return PerformanceReport.model_validate({"findings": [{
+            "file": "jobs.py", "start_line": line, "end_line": line, "evidence": "x", "severity": "high",
+            "confidence": "high", "title": "t", "explanation": "e", "suggestion": "s", "category": category,
+        }]}).findings
+
+    def new_file(self, *lines):
+        body = "".join(f"+{line}\n" for line in lines)
+        return f"diff --git a/jobs.py b/jobs.py\n--- /dev/null\n+++ b/jobs.py\n@@ -0,0 +1,{len(lines)} @@\n{body}"
+
+    def test_blocking_call_is_removed_only_when_the_code_is_certainly_not_async(self):
+        from pr_previewer_agents.scope_check import split_out_of_scope
+
+        sync = self.new_file("import time", "def wait():", "    time.sleep(1)")
+        asynchronous = self.new_file("import time", "async def wait():", "    time.sleep(1)")
+        # The enclosing header is not in the diff: line 41 might be inside an unseen async function.
+        partial = (
+            "diff --git a/jobs.py b/jobs.py\n--- a/jobs.py\n+++ b/jobs.py\n"
+            "@@ -1,2 +1,2 @@\n def first():\n     pass\n@@ -41,1 +41,1 @@\n-    old()\n+    time.sleep(1)\n"
+        )
+
+        kept, removed = split_out_of_scope("performance", self.finding(), sync)
+        self.assertEqual((len(kept), len(removed)), (0, 1))
+        for diff, line in ((asynchronous, 3), (partial, 41)):
+            kept, removed = split_out_of_scope("performance", self.finding(line=line), diff)
+            self.assertEqual((len(kept), len(removed)), (1, 0))
+        # Other categories and other reviewers are never touched.
+        self.assertEqual(len(split_out_of_scope("performance", self.finding("io_in_loop"), sync)[0]), 1)
+        self.assertEqual(len(split_out_of_scope("security", self.finding(), sync)[0]), 1)
+
+
 class SkillTests(unittest.TestCase):
     def test_each_reviewer_instruction_contains_its_preloaded_skill(self):
         from pr_previewer_agents.skills_loader import skill_instructions

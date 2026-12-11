@@ -54,7 +54,7 @@ CASES = [
                 except:
                     pass
         """,
-        expected=(Expected(("maintainability", "design", "other_quality"), "except:", "pass"),),
+        expected=(Expected(("error_handling", "maintainability", "design", "other_quality"), "except:", "pass"),),
         note="Bare except silently hides every failure.",
     ),
     EvalCase(
@@ -79,7 +79,7 @@ CASES = [
         """,
         expected=(
             Expected(("naming", "readability"), "def calc(a, b, c)", "return a + x + y"),
-            Expected(("maintainability", "readability", "naming"), "x = a * 0.0825", "y = b * 3.5"),
+            Expected(("magic_value", "maintainability", "readability", "naming"), "x = a * 0.0825", "y = b * 3.5"),
         ),
         note="Two distinct issues: meaningless names, and unexplained constants.",
     ),

@@ -17,6 +17,7 @@ from pr_previewer_agents.schemas import (
 
 from .dataset import Label
 from .run_evals import SUITES
+from .scorecard import case_level, ratios
 from .scoring import Counts, metrics, score_case
 
 CATEGORY_ENUMS = {
@@ -95,6 +96,16 @@ class ScoringTests(unittest.TestCase):
             for category in ("naming", "readability")
         ]
         self.assertEqual(score_case(findings, labels, check_lines=True), Counts(2, 0, 0))
+
+    def test_case_level_scorecard_gives_one_point_per_case_and_ignores_extras(self):
+        planted = next(c for c in SUITES["security"] if not c.is_clean)
+        clean = next(c for c in SUITES["security"] if c.is_clean)
+        right = {"category": planted.labels()[0].categories[0]}
+        extra = {"category": "other_security"}
+        rows = [{"id": planted.id, "findings": [right, extra, extra]}, {"id": clean.id, "findings": [extra, extra]}]
+        counts = case_level("security", rows)
+        self.assertEqual(counts, {"caught": 1, "missed": 0, "flagged": 1, "clean": 1})
+        self.assertEqual(ratios(**counts)["precision"], 0.5)  # the two extra findings cost nothing
 
     def test_metrics(self):
         self.assertEqual(

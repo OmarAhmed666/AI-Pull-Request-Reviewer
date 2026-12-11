@@ -23,7 +23,7 @@ REVIEW SKILL
 RULES FOR A VALID FINDING
 1. Evidence: quote the exact code from the diff, without the line-number column. If you cannot quote it, do not report it.
 2. Explain a concrete attack: who controls the input, how it reaches the dangerous operation, and what an attacker gains.
-3. Do not assume code you cannot see. If severity depends on code outside the diff (for example, whether input is sanitized elsewhere), report it with Confidence: Low and say exactly what needs to be checked. If it is pure speculation, skip it.
+3. Do not assume code you cannot see. Report operations that are dangerous by themselves (SQL or shell commands built from strings, eval, exec, unsafe deserialization) even when safety depends on code outside the diff, with Confidence: Low and what to check. For anything else, if the diff does not show an untrusted source, skip it.
 4. Check every candidate against the MUST NOT FLAG list before reporting it.
 5. Report each distinct issue once. Do not repeat the same issue for every line it appears on.
 6. Location: file is the path from the diff header (without a/ or b/). Set start_line and end_line by copying the numbers from the line-number column of the first and last cited lines. For a removed line, use the nearest numbered line. Never compute or invent numbers.

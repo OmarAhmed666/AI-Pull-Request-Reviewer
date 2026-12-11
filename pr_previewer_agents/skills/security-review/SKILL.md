@@ -18,6 +18,9 @@ MUST NOT FLAG
 - subprocess calls with a fixed argument list and no shell.
 - Hash functions used for non-security purposes: cache keys, ETags, deduplication, checksums, sharding, or any call marked usedforsecurity=False. MD5 and SHA1 are a finding only when they protect passwords, signatures, or tokens.
 - Performance, style, naming, structure, and ordinary bugs. Other reviewers own those areas, even when the problem is obvious.
+- Memory, speed, or availability concerns, such as unbounded caches, missing limits or pagination, or work repeated in loops, even when they could be described as denial of service.
+- Error handling quality, such as bare except or swallowed exceptions, unless the swallowed error hides a failed security check (authentication, permission, signature, or certificate verification).
+- Guesses about where a value comes from. When the diff does not show that a value comes from a request, user input, an upload, or another external source, report it only if the operation is dangerous by itself: SQL or shell commands built from strings, eval or exec, or unsafe deserialization. Do not report SSRF, path traversal, or missing validation for an ordinary function parameter or data field.
 
 SEVERITY
 - critical: directly exploitable with serious impact (remote code execution, SQL injection on user input, a real hardcoded production secret, authentication bypass).

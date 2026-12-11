@@ -50,8 +50,8 @@ def matches(finding, label: Label, *, check_lines: bool) -> bool:
     )
 
 
-def score_case(findings: list, labels: list[Label], *, check_lines: bool) -> Counts:
-    """Count TP/FP/FN with the largest possible one-to-one matching of findings to labels.
+def assign(findings: list, labels: list[Label], *, check_lines: bool) -> dict[int, int]:
+    """Largest possible one-to-one matching, as {finding index: label index}.
 
     A greedy first-fit can undercount when one finding fits two labels, so this
     uses augmenting paths (cases hold a handful of findings, so cost is trivial).
@@ -62,16 +62,22 @@ def score_case(findings: list, labels: list[Label], *, check_lines: bool) -> Cou
     ]
     owner: dict[int, int] = {}  # label index -> finding index
 
-    def assign(i: int, seen: set[int]) -> bool:
+    def augment(i: int, seen: set[int]) -> bool:
         for j in fits[i]:
             if j not in seen:
                 seen.add(j)
-                if j not in owner or assign(owner[j], seen):
+                if j not in owner or augment(owner[j], seen):
                     owner[j] = i
                     return True
         return False
 
-    tp = sum(assign(i, set()) for i in range(len(findings)))
+    for i in range(len(findings)):
+        augment(i, set())
+    return {i: j for j, i in owner.items()}
+
+
+def score_case(findings: list, labels: list[Label], *, check_lines: bool) -> Counts:
+    tp = len(assign(findings, labels, check_lines=check_lines))
     return Counts(tp=tp, fp=len(findings) - tp, fn=len(labels) - tp)
 
 

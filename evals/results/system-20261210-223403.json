@@ -1,0 +1,93 @@
+{
+  "kind": "system",
+  "set": "all",
+  "started_at": "2026-12-10T20:33:54+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "configuration": {
+    "git_commit": "db79310",
+    "instruction_sha256": {
+      "security": "77bd9b907fb03cee",
+      "performance": "a4fb03405353ea4f",
+      "code_quality": "5d769a36113b6f41"
+    },
+    "cross_labels_sha256": "30e148eff5017141"
+  },
+  "cases_planned": 1,
+  "stopped_on_quota": false,
+  "cases": [
+    {
+      "id": "sec_sql_fstring",
+      "wall_seconds": 9.1,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.371,
+              "seconds": 7.72,
+              "prompt_tokens": 1406,
+              "output_tokens": 234,
+              "thought_tokens": null,
+              "total_tokens": 1640
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 12,
+              "end_line": 12,
+              "evidence": "f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection",
+              "explanation": "The code uses an f-string to construct a SQL query by directly embedding the 'term' variable, which is sourced from user input (request.args.get). An attacker can provide a crafted string (e.g., ' OR 1=1 --) to manipulate the query logic, potentially leading to unauthorized data access or data exfiltration.",
+              "suggestion": "Use parameterized queries instead of string formatting. For example: get_db().execute('SELECT id, name, price FROM products WHERE name LIKE ?', ('%' + term + '%',))",
+              "category": "sql_injection"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.75,
+              "seconds": 6.7,
+              "prompt_tokens": 1834,
+              "output_tokens": 208,
+              "thought_tokens": null,
+              "total_tokens": 2042
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/routes.py",
+              "start_line": 11,
+              "end_line": 13,
+              "evidence": "rows = get_db().execute(f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\").fetchall()",
+              "severity": "high",
+              "confidence": "medium",
+              "title": "Unbounded database query",
+              "explanation": "The query fetches all rows matching the search term without any LIMIT or pagination. If the 'products' table grows large or the search term is broad, this will load an unbounded number of rows into memory, potentially causing high memory usage or slow response times.",
+              "suggestion": "Add a LIMIT clause to the SQL query and implement pagination to restrict the number of records returned per request.",
+              "category": "scalability"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.787,
+              "seconds": 6.21,
+              "prompt_tokens": 1953,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1962
+            }
+          ],
+          "findings": []
+        }
+      }
+    }
+  ]
+}

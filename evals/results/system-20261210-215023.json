@@ -1,0 +1,876 @@
+{
+  "kind": "system",
+  "set": "holdout",
+  "started_at": "2026-12-10T19:46:22+00:00",
+  "model": "gemini-3.1-flash-lite",
+  "configuration": {
+    "git_commit": "db79310",
+    "instruction_sha256": {
+      "security": "fb3b1e609b04a729",
+      "performance": "9c16a891a44345cf",
+      "code_quality": "0278a650c7607f09"
+    },
+    "cross_labels_sha256": "30e148eff5017141"
+  },
+  "cases_planned": 13,
+  "stopped_on_quota": false,
+  "cases": [
+    {
+      "id": "new_clean_health_check",
+      "wall_seconds": 4.3,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.987,
+              "seconds": 2.48,
+              "prompt_tokens": 1167,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1176
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.629,
+              "seconds": 2.66,
+              "prompt_tokens": 1633,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1642
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 1.663,
+              "seconds": 2.58,
+              "prompt_tokens": 1739,
+              "output_tokens": 196,
+              "thought_tokens": null,
+              "total_tokens": 1935
+            }
+          ],
+          "findings": [
+            {
+              "file": "ops/health.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "    response = requests.get(f\"{base_url}/health\", timeout=5)",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value for timeout",
+              "explanation": "The timeout value of 5 seconds is a magic number that lacks context. If the timeout policy for health checks needs to be updated across the system, it must be manually changed in every location where this value is hardcoded.",
+              "suggestion": "Define a constant like HEALTH_CHECK_TIMEOUT_SECONDS = 5 at the module level or in a configuration file and use it instead.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_clean_lru_cache",
+      "wall_seconds": 3.06,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.289,
+              "seconds": 2.76,
+              "prompt_tokens": 1169,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1178
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.298,
+              "seconds": 2.45,
+              "prompt_tokens": 1635,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1644
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.31,
+              "seconds": 1.64,
+              "prompt_tokens": 1741,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1750
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "new_clean_worker_pool",
+      "wall_seconds": 3.27,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.291,
+              "seconds": 2.71,
+              "prompt_tokens": 1158,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1167
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.3,
+              "seconds": 2.96,
+              "prompt_tokens": 1624,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1633
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.305,
+              "seconds": 2.18,
+              "prompt_tokens": 1730,
+              "output_tokens": 192,
+              "thought_tokens": null,
+              "total_tokens": 1922
+            }
+          ],
+          "findings": [
+            {
+              "file": "notify/send.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "        with ThreadPoolExecutor(max_workers=4) as pool:",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value for thread pool size",
+              "explanation": "The number of workers (4) is a magic value that lacks context. If the concurrency limit needs to be adjusted based on system resources or API rate limits, it must be updated in every location where this pattern is used.",
+              "suggestion": "Define a constant like MAX_WORKERS = 4 at the module level or pass it as a configurable parameter to the function.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_clean_status_query",
+      "wall_seconds": 4.01,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.219,
+              "seconds": 1.82,
+              "prompt_tokens": 1174,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1183
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.225,
+              "seconds": 3.47,
+              "prompt_tokens": 1640,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1649
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.23,
+              "seconds": 3.77,
+              "prompt_tokens": 1746,
+              "output_tokens": 211,
+              "thought_tokens": null,
+              "total_tokens": 1957
+            }
+          ],
+          "findings": [
+            {
+              "file": "support/tickets.py",
+              "start_line": 6,
+              "end_line": 6,
+              "evidence": "return list(tickets.values_list(\"id\", flat=True)[:100])",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic value used for ticket limit",
+              "explanation": "The integer 100 is a magic value representing a business limit on the number of tickets retrieved. If this limit needs to be updated or synchronized with other parts of the system, it must be manually changed in every location where it is used.",
+              "suggestion": "Define a constant like MAX_TICKET_RETRIEVAL_LIMIT = 100 at the module level or in a configuration file and use that constant instead.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_clean_api_test",
+      "wall_seconds": 11.58,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.219,
+              "seconds": 3.36,
+              "prompt_tokens": 1164,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1173
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.223,
+              "seconds": 11.34,
+              "prompt_tokens": 1630,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1639
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.227,
+              "seconds": 3.38,
+              "prompt_tokens": 1798,
+              "output_tokens": 253,
+              "thought_tokens": null,
+              "total_tokens": 2051
+            }
+          ],
+          "findings": [
+            {
+              "file": "tests/test_items.py",
+              "start_line": 2,
+              "end_line": 4,
+              "evidence": "    response = client.post(\"/items\", json={\"name\": \"pen\", \"price\": 3})\n    assert response.status_code == 201\n    assert response.json[\"price\"] == 3",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Magic values used in test assertions",
+              "explanation": "The values 201 (HTTP status code) and 3 (item price) are used as magic numbers. If the business logic for the default price or the API response standard changes, these values must be updated in multiple locations, increasing the risk of inconsistent tests.",
+              "suggestion": "Define constants such as CREATED_STATUS_CODE = 201 and DEFAULT_ITEM_PRICE = 3 at the top of the test file or in a shared constants module.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_clean_polling",
+      "wall_seconds": 2.69,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.204,
+              "seconds": 2.47,
+              "prompt_tokens": 1199,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1208
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.208,
+              "seconds": 2.42,
+              "prompt_tokens": 1665,
+              "output_tokens": 271,
+              "thought_tokens": null,
+              "total_tokens": 1936
+            }
+          ],
+          "findings": [
+            {
+              "file": "jobs/wait.py",
+              "start_line": 6,
+              "end_line": 11,
+              "evidence": "def wait_until_ready(job, max_polls: int) -> bool:\n    for _ in range(max_polls):\n        if job.is_ready():\n            return True\n        time.sleep(POLL_SECONDS)\n    return False",
+              "severity": "high",
+              "confidence": "medium",
+              "title": "Blocking call in synchronous function",
+              "explanation": "The function uses time.sleep() inside a loop to poll for a job status. If this function is called within an asynchronous event loop or a web request handler, it will block the entire thread for the duration of the wait, preventing other tasks from executing.",
+              "suggestion": "If this is running in an async environment, use 'await asyncio.sleep(POLL_SECONDS)' instead of 'time.sleep'. If it must be synchronous, ensure it is executed in a separate thread or worker process to avoid blocking the main application.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.212,
+              "seconds": 2.29,
+              "prompt_tokens": 1771,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1780
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "new_query_per_customer",
+      "wall_seconds": 5.81,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.964,
+              "seconds": 2.2,
+              "prompt_tokens": 1218,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1227
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.977,
+              "seconds": 2.69,
+              "prompt_tokens": 1684,
+              "output_tokens": 234,
+              "thought_tokens": null,
+              "total_tokens": 1918
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/monthly.py",
+              "start_line": 3,
+              "end_line": 7,
+              "evidence": "for customer_id in customer_ids:\n        try:\n            row = db.execute(\n                \"SELECT SUM(amount) FROM invoices WHERE customer_id = ?\", (customer_id,)\n            ).fetchone()",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 database queries",
+              "explanation": "The code executes one database query for every customer ID in the provided list. If there are n customers, this results in n database round-trips, which is inefficient compared to a single batched query.",
+              "suggestion": "Use a single query with an IN clause: 'SELECT customer_id, SUM(amount) FROM invoices WHERE customer_id IN (...) GROUP BY customer_id'.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.987,
+              "seconds": 4.8,
+              "prompt_tokens": 1805,
+              "output_tokens": 243,
+              "thought_tokens": null,
+              "total_tokens": 2048
+            }
+          ],
+          "findings": [
+            {
+              "file": "billing/monthly.py",
+              "start_line": 4,
+              "end_line": 10,
+              "evidence": "        try:\n            row = db.execute(\n                \"SELECT SUM(amount) FROM invoices WHERE customer_id = ?\", (customer_id,)\n            ).fetchone()\n            totals[customer_id] = row[0]\n        except Exception:\n            pass",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Hidden error due to bare exception swallowing",
+              "explanation": "The code catches all exceptions and silently ignores them using 'pass'. This hides potential database connection issues, schema errors, or unexpected runtime failures, making it impossible to debug why certain customers might have missing data in the returned totals.",
+              "suggestion": "Remove the try-except block to allow exceptions to propagate, or catch specific database exceptions and log them before re-raising or handling them appropriately.",
+              "category": "maintainability"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_city_search",
+      "wall_seconds": 5.38,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.351,
+              "seconds": 5.02,
+              "prompt_tokens": 1214,
+              "output_tokens": 231,
+              "thought_tokens": null,
+              "total_tokens": 1445
+            }
+          ],
+          "findings": [
+            {
+              "file": "users/city_api.py",
+              "start_line": 11,
+              "end_line": 11,
+              "evidence": "rows = db.execute(\"SELECT id, name FROM users WHERE city = '\" + city + \"'\").fetchall()",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "SQL Injection",
+              "explanation": "The code uses string concatenation to build a SQL query with user-provided input from 'request.args[\"city\"]'. An attacker can manipulate the 'city' parameter to inject arbitrary SQL commands, potentially leading to unauthorized data access or database compromise.",
+              "suggestion": "Use parameterized queries (prepared statements) provided by the database driver or ORM to safely include user input in SQL queries. For example: db.execute('SELECT id, name FROM users WHERE city = ?', (city,)).",
+              "category": "sql_injection"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.363,
+              "seconds": 4.06,
+              "prompt_tokens": 1680,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1689
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.372,
+              "seconds": 4.84,
+              "prompt_tokens": 1786,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1795
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "new_sleep_in_async",
+      "wall_seconds": 5.4,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.207,
+              "seconds": 2.22,
+              "prompt_tokens": 1140,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1149
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.212,
+              "seconds": 2.63,
+              "prompt_tokens": 1624,
+              "output_tokens": 186,
+              "thought_tokens": null,
+              "total_tokens": 1810
+            }
+          ],
+          "findings": [
+            {
+              "file": "hooks/receive.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "    time.sleep(1)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Blocking call in async function",
+              "explanation": "The use of time.sleep(1) inside an async function blocks the entire event loop for one second. This prevents the application from handling any other concurrent requests or tasks during that time, severely limiting throughput.",
+              "suggestion": "Use 'await asyncio.sleep(1)' instead of 'time.sleep(1)' to allow the event loop to handle other tasks while waiting.",
+              "category": "blocking_call"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.216,
+              "seconds": 5.18,
+              "prompt_tokens": 1712,
+              "output_tokens": 174,
+              "thought_tokens": null,
+              "total_tokens": 1886
+            }
+          ],
+          "findings": [
+            {
+              "file": "hooks/receive.py",
+              "start_line": 5,
+              "end_line": 5,
+              "evidence": "    time.sleep(1)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Blocking call in asynchronous function",
+              "explanation": "The use of time.sleep(1) inside an async function blocks the entire event loop, preventing other tasks from running during the sleep period. This makes the function's behavior unpredictable in a concurrent environment and complicates testing and scaling.",
+              "suggestion": "Replace time.sleep(1) with await asyncio.sleep(1).",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_copied_discount",
+      "wall_seconds": 3.3,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.192,
+              "seconds": 1.57,
+              "prompt_tokens": 1209,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1218
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.197,
+              "seconds": 3.08,
+              "prompt_tokens": 1675,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1684
+            }
+          ],
+          "findings": []
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.202,
+              "seconds": 2.25,
+              "prompt_tokens": 1841,
+              "output_tokens": 447,
+              "thought_tokens": null,
+              "total_tokens": 2288
+            }
+          ],
+          "findings": [
+            {
+              "file": "shop/discounts.py",
+              "start_line": 1,
+              "end_line": 10,
+              "evidence": "def web_price(p, c):\n    if c.orders > 10 and c.country == \"EG\":\n        return p * 0.9\n    return p\n\n\ndef mobile_price(p, c):\n    if c.orders > 10 and c.country == \"EG\":\n        return p * 0.9\n    return p",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Duplicated discount logic",
+              "explanation": "The business rule for applying a 10% discount based on order count and country is duplicated in both web_price and mobile_price. If the discount threshold or the country code changes, both functions must be updated, which is error-prone.",
+              "suggestion": "Extract the discount logic into a single helper function, e.g., 'get_discounted_price(price, customer)', and call it from both functions.",
+              "category": "duplication"
+            },
+            {
+              "file": "shop/discounts.py",
+              "start_line": 1,
+              "end_line": 10,
+              "evidence": "def web_price(p, c):\n... \ndef mobile_price(p, c):",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Unclear parameter names",
+              "explanation": "The parameters 'p' and 'c' are single-letter abbreviations that do not clearly indicate their purpose. This makes the code harder to read and understand for other developers.",
+              "suggestion": "Rename 'p' to 'price' and 'c' to 'customer'.",
+              "category": "naming"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_partner_sync",
+      "wall_seconds": 4.51,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.217,
+              "seconds": 4.28,
+              "prompt_tokens": 1278,
+              "output_tokens": 217,
+              "thought_tokens": null,
+              "total_tokens": 1495
+            }
+          ],
+          "findings": [
+            {
+              "file": "partners/prices.py",
+              "start_line": 4,
+              "end_line": 4,
+              "evidence": "PARTNER_API_TOKEN = \"a81f3c09d27e4b6e9c5d1f4a7b20e6c3\"",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Hardcoded API Token",
+              "explanation": "A sensitive API token is hardcoded directly in the source code. This exposes the credential to anyone with access to the repository, potentially allowing unauthorized access to the partner's API.",
+              "suggestion": "Remove the hardcoded token and retrieve it from a secure environment variable or a dedicated secret management service (e.g., AWS Secrets Manager, HashiCorp Vault).",
+              "category": "hardcoded_secret"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.221,
+              "seconds": 4.13,
+              "prompt_tokens": 1744,
+              "output_tokens": 268,
+              "thought_tokens": null,
+              "total_tokens": 2012
+            }
+          ],
+          "findings": [
+            {
+              "file": "partners/prices.py",
+              "start_line": 8,
+              "end_line": 14,
+              "evidence": "    for product in products:\n        requests.post(\n            PARTNER_URL,\n            json={\"sku\": product.sku, \"price\": product.price},\n            headers={\"Authorization\": PARTNER_API_TOKEN},\n            timeout=10,\n        )",
+              "severity": "high",
+              "confidence": "high",
+              "title": "N+1 HTTP requests in a loop",
+              "explanation": "The code performs a synchronous HTTP POST request for every product in the 'products' collection. If there are n products, this results in n network round-trips, which will significantly degrade performance and increase latency as the number of products grows.",
+              "suggestion": "Use a bulk API endpoint if available to send all prices in a single request, or use an asynchronous HTTP client (like 'httpx' or 'aiohttp') with 'asyncio.gather' to perform the requests concurrently.",
+              "category": "io_in_loop"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.228,
+              "seconds": 1.32,
+              "prompt_tokens": 1850,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1859
+            }
+          ],
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "new_plugin_loader",
+      "wall_seconds": 2.72,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.213,
+              "seconds": 2.25,
+              "prompt_tokens": 1148,
+              "output_tokens": 214,
+              "thought_tokens": null,
+              "total_tokens": 1362
+            }
+          ],
+          "findings": [
+            {
+              "file": "plugins/loader.py",
+              "start_line": 1,
+              "end_line": 6,
+              "evidence": "import pickle\n... \nregistry.append(pickle.loads(blob))",
+              "severity": "critical",
+              "confidence": "high",
+              "title": "Unsafe Deserialization of Untrusted Data",
+              "explanation": "The code uses pickle.loads() to deserialize data from the 'blobs' input. The pickle module is insecure against erroneous or maliciously constructed data. An attacker who can control the content of 'blobs' can execute arbitrary code on the host system during the deserialization process.",
+              "suggestion": "Replace pickle with a safe serialization format like JSON or use a restricted unpickler if absolutely necessary. Never deserialize data from untrusted sources using pickle.",
+              "category": "unsafe_input"
+            }
+          ]
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.217,
+              "seconds": 2.27,
+              "prompt_tokens": 1614,
+              "output_tokens": 219,
+              "thought_tokens": null,
+              "total_tokens": 1833
+            }
+          ],
+          "findings": [
+            {
+              "file": "plugins/loader.py",
+              "start_line": 4,
+              "end_line": 7,
+              "evidence": "def load_plugins(blobs, registry=[]):\n    for blob in blobs:\n        registry.append(pickle.loads(blob))",
+              "severity": "medium",
+              "confidence": "high",
+              "title": "Mutable default argument used for state persistence",
+              "explanation": "The 'registry' parameter uses a mutable default argument (list). Because this list persists across function calls, the 'registry' will grow indefinitely as 'load_plugins' is called repeatedly, leading to unbounded memory usage and potential performance degradation over time as the list size increases.",
+              "suggestion": "Use 'None' as the default value for 'registry' and initialize it to an empty list inside the function body.",
+              "category": "unbounded_memory"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.222,
+              "seconds": 2.48,
+              "prompt_tokens": 1735,
+              "output_tokens": 196,
+              "thought_tokens": null,
+              "total_tokens": 1931
+            }
+          ],
+          "findings": [
+            {
+              "file": "plugins/loader.py",
+              "start_line": 4,
+              "end_line": 7,
+              "evidence": "def load_plugins(blobs, registry=[]):",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Mutable default argument",
+              "explanation": "The 'registry' parameter uses a mutable list as a default argument. In Python, this list is created once at definition time and persists across multiple calls to the function, leading to unexpected state accumulation between function invocations.",
+              "suggestion": "Change the default value to None and initialize the list inside the function body: 'def load_plugins(blobs, registry=None): if registry is None: registry = []'.",
+              "category": "design"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "new_nested_matching",
+      "wall_seconds": 4.39,
+      "agents": {
+        "security": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.19,
+              "seconds": 1.87,
+              "prompt_tokens": 1165,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1174
+            }
+          ],
+          "findings": []
+        },
+        "performance": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.195,
+              "seconds": 4.19,
+              "prompt_tokens": 1631,
+              "output_tokens": 227,
+              "thought_tokens": null,
+              "total_tokens": 1858
+            }
+          ],
+          "findings": [
+            {
+              "file": "finance/refunds.py",
+              "start_line": 3,
+              "end_line": 6,
+              "evidence": "    for order in orders:\n        for refund in refunds:\n            if order.id == refund.order_id:\n                matched.append(order)",
+              "severity": "high",
+              "confidence": "high",
+              "title": "Nested loop results in O(n*m) complexity",
+              "explanation": "The function uses a nested loop to match orders with refunds, resulting in O(n*m) time complexity, where n is the number of orders and m is the number of refunds. As the number of orders or refunds grows, this will become significantly slow.",
+              "suggestion": "Convert the refunds collection into a set or dictionary keyed by order_id before the loop to achieve O(n+m) complexity.",
+              "category": "algorithmic_complexity"
+            }
+          ]
+        },
+        "code_quality": {
+          "status": "ok",
+          "calls": [
+            {
+              "start_offset": 0.199,
+              "seconds": 2.68,
+              "prompt_tokens": 1737,
+              "output_tokens": 9,
+              "thought_tokens": null,
+              "total_tokens": 1746
+            }
+          ],
+          "findings": []
+        }
+      }
+    }
+  ]
+}

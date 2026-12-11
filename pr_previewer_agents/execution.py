@@ -8,6 +8,7 @@ import asyncio
 from typing import Any
 
 from google.adk.agents import BaseAgent, LlmAgent
+from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 from pydantic import BaseModel, ValidationError
@@ -25,6 +26,7 @@ from .schemas import (
     PerformanceReport,
     SecurityReport,
 )
+from .scope_check import split_out_of_scope
 from .security_agent import security_agent
 from .static_analysis import ALL_TOOLS, static_hints, unavailable_hints
 
@@ -39,15 +41,16 @@ REPORTS: dict[str, tuple[LlmAgent, type[BaseModel]]] = {
 }
 
 
-async def review_diff(diff: str) -> dict[str, AgentResult]:
+async def review_diff(diff: str, plugins: list[BasePlugin] | None = None) -> dict[str, AgentResult]:
     """Send one diff to all three reviewers at once (3 LLM calls).
 
     Always returns all three entries. A failed reviewer gets status=error and
-    does not affect the other two.
+    does not affect the other two. plugins are ADK observers (the system eval
+    records time and tokens with one); a normal review passes none.
     """
-    state = await _run(parallel_reviewers, diff)
+    state = await _run(parallel_reviewers, diff, plugins=plugins)
     return {
-        name: _collect(state, agent.output_key, schema)
+        name: _collect(name, diff, state)
         for name, (agent, schema) in REPORTS.items()
     }
 
@@ -60,14 +63,19 @@ async def review_diff_with_one_agent(
     Same input formatting, prompt, schema and error handling as review_diff.
     hint_tools lets evals measure the reviewers without hints.
     """
-    agent, schema = REPORTS[name]
+    agent, _ = REPORTS[name]
     state = await _run(guarded(agent.clone()), diff, hint_tools)
-    return _collect(state, agent.output_key, schema)
+    return _collect(name, diff, state)
 
 
-async def _run(root: BaseAgent, diff: str, hint_tools: tuple[str, ...] = ALL_TOOLS) -> dict[str, Any]:
+async def _run(
+    root: BaseAgent,
+    diff: str,
+    hint_tools: tuple[str, ...] = ALL_TOOLS,
+    plugins: list[BasePlugin] | None = None,
+) -> dict[str, Any]:
     """Run an agent tree on one diff and return the final session state."""
-    runner = InMemoryRunner(agent=root, app_name=APP_NAME)
+    runner = InMemoryRunner(agent=root, app_name=APP_NAME, plugins=plugins)
     # Ruff hints (no LLM call) go into session state; ADK fills them into
     # the {..._static_analysis} placeholders of the performance and code quality
     # instructions. The security instruction has no placeholder.
@@ -96,7 +104,9 @@ async def _run(root: BaseAgent, diff: str, hint_tools: tuple[str, ...] = ALL_TOO
     return completed.state
 
 
-def _collect(state: dict[str, Any], output_key: str, schema: type[BaseModel]) -> AgentResult:
+def _collect(name: str, diff: str, state: dict[str, Any]) -> AgentResult:
+    agent, schema = REPORTS[name]
+    output_key = agent.output_key
     result_type = AgentResult[schema]
 
     def failed(code: ErrorCode, message: str) -> AgentResult:
@@ -110,4 +120,9 @@ def _collect(state: dict[str, Any], output_key: str, schema: type[BaseModel]) ->
         report = schema.model_validate(state[output_key])
     except ValidationError as exc:
         return failed(ErrorCode.INVALID_OUTPUT, f"Report did not match the schema ({exc.error_count()} errors).")
-    return result_type(status=AgentStatus.OK, report=report)
+    kept, removed = split_out_of_scope(name, report.findings, diff)
+    return result_type(
+        status=AgentStatus.OK,
+        report=report.model_copy(update={"findings": kept}),
+        suppressed=[{"reason": reason, "finding": f.model_dump(mode="json")} for f, reason in removed],
+    )
