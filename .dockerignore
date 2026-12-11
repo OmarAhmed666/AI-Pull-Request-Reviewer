@@ -1,0 +1,12 @@
+# Secrets must never reach the image.
+**/.env
+**/.env.*
+
+.git
+.claude
+.venv
+**/.adk
+**/__pycache__
+**/*.pyc
+**/test_*.py
+evals

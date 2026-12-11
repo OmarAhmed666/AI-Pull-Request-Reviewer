@@ -8,3 +8,6 @@ __pycache__/
 # numbers are committed; add another with "git add -f".
 evals/results/
 evals/reports/
+
+# Local editor and preview settings.
+.claude/

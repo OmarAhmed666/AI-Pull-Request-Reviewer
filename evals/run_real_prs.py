@@ -5,10 +5,8 @@ Usage (from the repository root):
 
 There is no expected answer for a real pull request, so this only records what
 the reviewers say (3 LLM calls per PR); a person then judges each finding.
-Only public diffs are read, without a token. The diff is untrusted: it is
-parsed, never executed. Stops at the first quota error.
-
-This is evaluation tooling, not the product's GitHub fetcher.
+It fetches and trims the diff exactly as the web service does (app/github.py).
+The diff is untrusted: it is parsed, never executed. Stops at the first quota error.
 """
 
 import argparse
@@ -17,10 +15,10 @@ import asyncio
 import json
 import re
 from datetime import datetime
-from pathlib import Path
 
 import httpx
 
+from app.github import fetch_diff, parse_pr_url, prepare_diff
 from pr_previewer_agents.execution import review_diff
 from pr_previewer_agents.model_config import llm_model_id
 from pr_previewer_agents.schemas import ErrorCode
@@ -28,20 +26,7 @@ from pr_previewer_agents.static_analysis import python_files_in_diff
 
 from .run_evals import RESULTS_DIR
 
-SIZE_CAP_BYTES = 40_000
 TARGET = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d+)$")
-
-
-def python_sections(diff: str) -> str:
-    """The parts of a diff that change .py files, chosen by the "diff --git" header."""
-    sections = re.split(r"(?m)^(?=diff --git )", diff)
-    return "".join(s for s in sections if re.match(r"diff --git a/\S+ b/\S+\.py\n", s))
-
-
-def fetch(repo: str, number: str) -> str:
-    response = httpx.get(f"https://github.com/{repo}/pull/{number}.diff", follow_redirects=True, timeout=30)
-    response.raise_for_status()
-    return response.text
 
 
 def can_be_parsed(source: str) -> bool:
@@ -52,12 +37,14 @@ def can_be_parsed(source: str) -> bool:
     return True
 
 
-async def review_pr(target: str) -> dict:
+async def review_pr(client: httpx.AsyncClient, target: str) -> dict:
     repo, number = TARGET.match(target).groups()
-    diff = python_sections(fetch(repo, number))
-    row = {"pr": target, "url": f"https://github.com/{repo}/pull/{number}", "python_diff_bytes": len(diff.encode())}
-    if not diff or row["python_diff_bytes"] > SIZE_CAP_BYTES:
-        row["skipped"] = "no Python changes" if not diff else f"larger than {SIZE_CAP_BYTES} bytes"
+    pr = parse_pr_url(f"https://github.com/{repo}/pull/{number}")
+    prepared = prepare_diff(await fetch_diff(client, pr))
+    row = {"pr": target, "url": pr.url, "diff_chars": len(prepared.text), "reviewed_files": prepared.files,
+           "skipped_files": prepared.skipped, "left_out_files": prepared.left_out, "truncated": prepared.truncated}
+    if not (diff := prepared.text):
+        row["skipped"] = "no reviewable changes"
         return row
     files = python_files_in_diff(diff)
     row["python_files"] = [f.path for f in files]
@@ -76,10 +63,11 @@ async def review_pr(target: str) -> dict:
 
 async def run(targets: list[str], delay: float) -> dict:
     report = {"kind": "real_prs", "model": llm_model_id(), "reviews": []}
+    client = httpx.AsyncClient(timeout=30, follow_redirects=True)
     for number, target in enumerate(targets):
         if number:
             await asyncio.sleep(delay)
-        row = await review_pr(target)
+        row = await review_pr(client, target)
         report["reviews"].append(row)
         agents = row.get("agents", {})
         summary = row.get("skipped") or " ".join(
@@ -90,6 +78,7 @@ async def run(targets: list[str], delay: float) -> dict:
         if any(e.get("error", {}).get("code") == ErrorCode.QUOTA_EXHAUSTED for e in agents.values()):
             print("Free quota or rate limit reached. Stopping.")
             break
+    await client.aclose()
     return report
 
 

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Pull Request Reviewer</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <main>
+    <h1>AI Pull Request Reviewer</h1>
+    <p class="intro">Three independent reviewers read your pull request: security, performance and code quality.</p>
+
+    <form id="form">
+      <label for="url">Public GitHub pull request link</label>
+      <div class="row">
+        <input id="url" name="url" type="url" required maxlength="300"
+               placeholder="https://github.com/owner/repo/pull/123" autocomplete="off">
+        <button id="submit" type="submit">Review</button>
+      </div>
+      <p class="hint">The changes are sent to Google's Gemini free tier, which may use them to improve its products.</p>
+    </form>
+
+    <p id="status" role="status" aria-live="polite" hidden></p>
+    <div id="notice" class="notice" hidden></div>
+
+    <section id="results" class="panels" hidden>
+      <article class="panel" data-agent="security"><h2>Security</h2><div class="body"></div></article>
+      <article class="panel" data-agent="performance"><h2>Performance</h2><div class="body"></div></article>
+      <article class="panel" data-agent="code_quality"><h2>Code quality</h2><div class="body"></div></article>
+    </section>
+
+    <p class="disclaimer">AI reviews can be wrong or miss problems. "No issues found" does not mean the code is safe.</p>
+  </main>
+  <script src="static/app.js"></script>
+</body>
+</html>
