@@ -53,14 +53,17 @@ function removedList(suppressed) {
 
 function fillPanel(panel, result) {
   const body = panel.querySelector(".body");
+  const count = panel.querySelector(".count");
   body.replaceChildren();
   if (result.status !== "ok") {
+    count.textContent = "failed";
     body.append(el("p", "error", result.error.message));
     return;
   }
   const findings = [...result.report.findings].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
   );
+  count.textContent = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
   if (findings.length === 0) body.append(el("p", "ok", "No issues found."));
   findings.forEach((finding) => body.append(findingCard(finding)));
   if (result.suppressed.length) body.append(removedList(result.suppressed));
