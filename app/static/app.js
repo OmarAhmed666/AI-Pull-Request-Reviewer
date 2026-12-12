@@ -37,7 +37,7 @@ function findingCard(finding) {
   head.append(el("span", `badge ${finding.severity}`, finding.severity), el("strong", "", finding.title));
   const meta = el("p", "meta", `${location_(finding)} · ${finding.category.replaceAll("_", " ")} · confidence ${finding.confidence}`);
   const fix = el("p");
-  fix.append(el("b", "", "Suggestion: "), document.createTextNode(finding.suggestion));
+  fix.append(el("b", "arrow", "→ "), document.createTextNode(finding.suggestion));
   card.append(head, meta, el("pre", "", finding.evidence), el("p", "", finding.explanation), fix);
   return card;
 }
@@ -63,7 +63,7 @@ function fillPanel(panel, result) {
   const findings = [...result.report.findings].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
   );
-  count.textContent = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
+  count.textContent = String(findings.length);
   if (findings.length === 0) body.append(el("p", "ok", "No issues found."));
   findings.forEach((finding) => body.append(findingCard(finding)));
   if (result.suppressed.length) body.append(removedList(result.suppressed));
