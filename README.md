@@ -157,8 +157,12 @@ Six recent pull requests from Flask, Requests, HTTPX and Typer were reviewed (18
 - **None of the 17 changed Python files could be read in full** from the diff, so there were no Ruff hints and the code
   checks did not run.
 
-So the scores above describe small, complete files. They should not be expected on large real projects yet. Giving the
-reviewers the full content of each changed file is the next improvement.
+**Fix since that run:** the app now downloads the full new version of each changed Python file for Ruff and the code
+checks (the reviewers still receive only the diff). In one rerun of the same six pull requests all 17 files were read,
+2 comments were shown and 2 were removed by the code checks. The model's answers vary between runs, and nobody has
+verified which comments were right.
+
+So the scores above describe small test files. They should not be expected on large real projects yet.
 
 ## Tools and frameworks
 

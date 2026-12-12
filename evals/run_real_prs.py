@@ -18,7 +18,7 @@ from datetime import datetime
 
 import httpx
 
-from app.github import fetch_diff, parse_pr_url, prepare_diff
+from app.github import fetch_diff, fetch_sources, parse_pr_url, prepare_diff
 from pr_previewer_agents.execution import review_diff
 from pr_previewer_agents.model_config import llm_model_id
 from pr_previewer_agents.schemas import ErrorCode
@@ -46,12 +46,13 @@ async def review_pr(client: httpx.AsyncClient, target: str) -> dict:
     if not (diff := prepared.text):
         row["skipped"] = "no reviewable changes"
         return row
-    files = python_files_in_diff(diff)
+    sources = await fetch_sources(client, pr, prepared.files)
+    files = python_files_in_diff(diff, sources)
     row["python_files"] = [f.path for f in files]
-    # Hints and code checks only work on files whose shown lines parse as Python.
+    # Hints and code checks only work on files that parse as Python (full file, or else the shown lines).
     row["parseable_files"] = [f.path for f in files if f.added and can_be_parsed(f.source())]
     row["agents"] = {}
-    for name, result in (await review_diff(diff)).items():
+    for name, result in (await review_diff(diff, sources=sources)).items():
         entry = {"status": result.status.value, "suppressed": result.suppressed}
         if result.error is not None:
             entry["error"] = result.error.model_dump(mode="json")

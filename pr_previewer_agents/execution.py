@@ -41,16 +41,19 @@ REPORTS: dict[str, tuple[LlmAgent, type[BaseModel]]] = {
 }
 
 
-async def review_diff(diff: str, plugins: list[BasePlugin] | None = None) -> dict[str, AgentResult]:
+async def review_diff(
+    diff: str, plugins: list[BasePlugin] | None = None, sources: dict[str, str] | None = None
+) -> dict[str, AgentResult]:
     """Send one diff to all three reviewers at once (3 LLM calls).
 
     Always returns all three entries. A failed reviewer gets status=error and
     does not affect the other two. plugins are ADK observers (the system eval
-    records time and tokens with one); a normal review passes none.
+    records time and tokens with one); a normal review passes none. sources (path -> full new file) is used
+    only by Ruff and the code checks; the reviewers still receive just the diff.
     """
-    state = await _run(parallel_reviewers, diff, plugins=plugins)
+    state = await _run(parallel_reviewers, diff, plugins=plugins, sources=sources)
     return {
-        name: _collect(name, diff, state)
+        name: _collect(name, diff, state, sources)
         for name, (agent, schema) in REPORTS.items()
     }
 
@@ -73,6 +76,7 @@ async def _run(
     diff: str,
     hint_tools: tuple[str, ...] = ALL_TOOLS,
     plugins: list[BasePlugin] | None = None,
+    sources: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run an agent tree on one diff and return the final session state."""
     runner = InMemoryRunner(agent=root, app_name=APP_NAME, plugins=plugins)
@@ -80,7 +84,7 @@ async def _run(
     # the {..._static_analysis} placeholders of the performance and code quality
     # instructions. The security instruction has no placeholder.
     try:
-        hints = await asyncio.to_thread(static_hints, diff, hint_tools)
+        hints = await asyncio.to_thread(static_hints, diff, hint_tools, sources)
     except Exception:  # hints are optional; a tool failure must never fail the review
         hints = unavailable_hints()
     session = await runner.session_service.create_session(
@@ -104,7 +108,9 @@ async def _run(
     return completed.state
 
 
-def _collect(name: str, diff: str, state: dict[str, Any]) -> AgentResult:
+def _collect(
+    name: str, diff: str, state: dict[str, Any], sources: dict[str, str] | None = None
+) -> AgentResult:
     agent, schema = REPORTS[name]
     output_key = agent.output_key
     result_type = AgentResult[schema]
@@ -120,7 +126,7 @@ def _collect(name: str, diff: str, state: dict[str, Any]) -> AgentResult:
         report = schema.model_validate(state[output_key])
     except ValidationError as exc:
         return failed(ErrorCode.INVALID_OUTPUT, f"Report did not match the schema ({exc.error_count()} errors).")
-    kept, removed = split_out_of_scope(name, report.findings, diff)
+    kept, removed = split_out_of_scope(name, report.findings, diff, sources)
     return result_type(
         status=AgentStatus.OK,
         report=report.model_copy(update={"findings": kept}),

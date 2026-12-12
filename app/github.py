@@ -1,17 +1,22 @@
-"""Fetch one public pull request diff, once, and trim it to what is worth reviewing.
+"""Fetch one public pull request diff, once (and its changed Python files), and trim it to what is worth reviewing.
 
 The user gives only a pull request URL. The API address is built from its
 parts, so no other host can be reached. Private repositories are refused even
 when the server has its own GITHUB_TOKEN.
 """
 
+import asyncio
 import os
 import re
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 import httpx
 
 API = "https://api.github.com"
+RAW = "https://raw.githubusercontent.com"
+MAX_SOURCE_FILES = 20
+MAX_SOURCE_BYTES = 400_000
 DOWNLOAD_LIMIT_BYTES = 2_000_000
 DEFAULT_MAX_DIFF_CHARS = 50_000
 
@@ -106,6 +111,46 @@ async def fetch_diff(client: httpx.AsyncClient, pr: PullRequest) -> str:
     except httpx.HTTPError as exc:
         raise FetchError(502, f"Could not reach GitHub ({type(exc).__name__}).") from exc
     return body.decode("utf-8", errors="replace")
+
+
+async def fetch_sources(client: httpx.AsyncClient, pr: PullRequest, paths: list[str]) -> dict[str, str]:
+    """The full new version of the changed Python files, so Ruff and the code checks can read them.
+
+    Best effort: whatever cannot be fetched is left out and the review goes on with
+    the diff alone. One API request finds the head commit; the files come from the
+    raw host, which does not use up the API limit and is never sent the token.
+    """
+    wanted = [p for p in paths if p.endswith(".py") and ".." not in p.split("/")][:MAX_SOURCE_FILES]
+    if not wanted:
+        return {}
+    try:
+        response = await client.get(
+            f"{API}/repos/{pr.owner}/{pr.repo}/pulls/{pr.number}", headers=_headers("application/vnd.github+json")
+        )
+        response.raise_for_status()
+        head = response.json()["head"]
+        if head["repo"]["private"] is not False:
+            return {}
+        base = f"{RAW}/{quote(head['repo']['full_name'])}/{quote(head['sha'])}"
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return {}
+
+    async def one(path: str) -> str | None:
+        try:
+            async with client.stream("GET", f"{base}/{quote(path)}", headers={"User-Agent": "ai-pr-reviewer"}) as reply:
+                if reply.status_code != 200:
+                    return None
+                body = bytearray()
+                async for chunk in reply.aiter_bytes():
+                    body += chunk
+                    if len(body) > MAX_SOURCE_BYTES:
+                        return None
+            return body.decode("utf-8-sig")
+        except (httpx.HTTPError, UnicodeDecodeError):
+            return None
+
+    texts = await asyncio.gather(*map(one, wanted))
+    return {path: text for path, text in zip(wanted, texts) if text is not None}
 
 
 def _path_of(section: str) -> str:

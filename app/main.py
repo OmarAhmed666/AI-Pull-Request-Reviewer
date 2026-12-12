@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from pr_previewer_agents.execution import review_diff
 
-from .github import FetchError, fetch_diff, parse_pr_url, prepare_diff
+from .github import FetchError, fetch_diff, fetch_sources, parse_pr_url, prepare_diff
 from .limits import LimitExceeded, UsageLimiter, visitor_id
 
 STATIC = Path(__file__).with_name("static")
@@ -86,7 +86,8 @@ async def review(request: Request, body: ReviewRequest, client: httpx.AsyncClien
     try:
         # Counted only now, right before the model calls: earlier failures cost the visitor nothing.
         with limiter.reserve(visitor_id(request)):
-            reports = await asyncio.wait_for(review_diff(prepared.text), review_timeout())
+            sources = await fetch_sources(client, pr, prepared.files)
+            reports = await asyncio.wait_for(review_diff(prepared.text, sources=sources), review_timeout())
     except asyncio.TimeoutError:
         return JSONResponse({"detail": "The review took too long. Try again."}, status_code=504)
     except LimitExceeded:

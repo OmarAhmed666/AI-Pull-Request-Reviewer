@@ -3,9 +3,10 @@
 Runs Ruff in Python before the LLM calls (0 extra LLM calls; the
 agents stay tool-less). The security reviewer gets no hints.
 
-A diff holds only fragments of each file, so each Python file's new version is
-rebuilt from the hunks, with unknown lines left blank so line numbers stay
-exact. Files that do not parse that way are skipped. Only results on added
+A diff holds only fragments of each file. When the caller has the full new
+version of a file it is used; otherwise the file is rebuilt from the hunks, with
+unknown lines left blank so line numbers stay exact, and skipped if that does not
+parse. Only results on added
 lines are kept, matching the reviewers' "added and modified lines" scope.
 Hints are leads for the LLM, never findings by themselves.
 
@@ -70,8 +71,19 @@ class FileView:
         return "\n".join(self.lines.get(n, "") for n in range(1, last + 1)) + "\n"
 
 
-def python_files_in_diff(diff: str) -> list[FileView]:
-    """New-side view of every changed .py file (deleted files are skipped)."""
+def _complete(view: FileView, source: str) -> None:
+    """Fill in the unseen lines, only if the source agrees with every line the diff shows
+    (the pull request may have changed between the two downloads)."""
+    full = dict(enumerate(source.splitlines(), 1))
+    if "\0" not in source and all(full.get(number) == text for number, text in view.lines.items()):
+        view.lines = full
+
+
+def python_files_in_diff(diff: str, sources: dict[str, str] | None = None) -> list[FileView]:
+    """New-side view of every changed .py file (deleted files are skipped).
+
+    sources maps a path to the full new version of that file, where available.
+    """
     files: list[FileView] = []
     current: FileView | None = None
     new_line = old_left = new_left = 0
@@ -106,6 +118,9 @@ def python_files_in_diff(diff: str) -> list[FileView]:
         new_left -= 1
         if not line.startswith("+"):
             old_left -= 1
+    for view in files:
+        if sources and view.path in sources:
+            _complete(view, sources[view.path])
     return files
 
 
@@ -135,13 +150,15 @@ def _inside(root: Path, relative: str) -> bool:
     return (root / relative).resolve().is_relative_to(root) and not Path(relative).anchor
 
 
-def static_hints(diff: str, tools: tuple[str, ...] = ALL_TOOLS) -> dict[str, str]:
+def static_hints(
+    diff: str, tools: tuple[str, ...] = ALL_TOOLS, sources: dict[str, str] | None = None
+) -> dict[str, str]:
     """Prompt text with hints for each reviewer that gets them, keyed by session state key.
 
     tools selects which analyzers run; the evals pass () to measure the
     reviewers without hints.
     """
-    files = python_files_in_diff(diff)
+    files = python_files_in_diff(diff, sources)
     notes: list[str] = []
     parseable: list[FileView] = []
     for view in files:

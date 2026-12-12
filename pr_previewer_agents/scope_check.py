@@ -2,7 +2,8 @@
 
 The skills say what each reviewer must not report, but the model does not
 reliably follow them. Here a finding is kept only if the code it points at
-really contains that kind of problem, judged from the diff and the finding's
+really contains that kind of problem, judged from the diff (plus the full files,
+when available) and the finding's
 structured fields (category, file, lines). No finding text is read, each
 reviewer's report is checked on its own, and a removed finding is returned with
 the reason, never dropped silently.
@@ -282,9 +283,11 @@ def _code_quality(category: str, code: Code, duplications: list) -> str | None:
 RULES = {"security": _security, "performance": _performance, "code_quality": _code_quality}
 
 
-def split_out_of_scope(name: str, findings: list, diff: str) -> tuple[list, list[tuple[object, str]]]:
+def split_out_of_scope(
+    name: str, findings: list, diff: str, sources: dict[str, str] | None = None
+) -> tuple[list, list[tuple[object, str]]]:
     """Return (findings to keep, [(removed finding, reason)]) for one reviewer."""
-    views = {view.path: view for view in python_files_in_diff(diff)}
+    views = {view.path: view for view in python_files_in_diff(diff, sources)}
     duplications = [f for f in findings if f.category == "duplication"]
     kept, removed = [], []
     for finding in findings:

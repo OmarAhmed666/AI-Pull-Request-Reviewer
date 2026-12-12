@@ -3,6 +3,7 @@
     PowerShell: $env:LLM_MODEL="test-model"; python -m unittest app.test_app -v
 """
 
+import asyncio
 import logging
 import os
 import unittest
@@ -13,9 +14,10 @@ import httpx
 from fastapi.testclient import TestClient
 
 from pr_previewer_agents.agent import REVIEWERS
+from pr_previewer_agents.static_analysis import python_files_in_diff
 from pr_previewer_agents.test_parallel_review import EMPTY_REPORT, CallTracker, StubModel, quota_error
 
-from .github import FetchError, parse_pr_url, prepare_diff
+from .github import FetchError, fetch_sources, parse_pr_url, prepare_diff
 from .limits import HOUR, LimitExceeded, UsageLimiter, visitor_id
 from .main import app, http_client
 
@@ -117,7 +119,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([data[k]["status"] for k in ("security", "performance", "code_quality")], ["ok", "error", "ok"])
         self.assertEqual(data["performance"]["error"]["code"], "quota_exhausted")
         self.assertNotIn("score", data)
-        self.assertEqual(len(self.requests), 1)  # the diff is fetched once
+        diffs = [r for r in self.requests if r.headers["accept"].endswith("diff")]
+        self.assertEqual(len(diffs), 1)  # the diff is fetched once
         self.assertNotIn("authorization", self.requests[0].headers)
 
     def test_nothing_reviewable_spends_no_quota(self):
@@ -167,6 +170,37 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(third.status_code, 429)
         self.assertIn("daily review limit", third.json()["detail"])
         self.assertEqual(len(self.tracker.calls), 6)
+
+
+class FullFileTests(unittest.TestCase):
+    FULL = "async def f():\n    a = 1\n    time.sleep(a)\n"
+    DIFF = "diff --git a/m.py b/m.py\n--- a/m.py\n+++ b/m.py\n@@ -3 +3 @@\n-    pass\n+    time.sleep(a)\n"
+
+    def test_the_full_file_completes_the_view_only_when_it_matches_the_diff(self):
+        view, = python_files_in_diff(self.DIFF, {"m.py": self.FULL})
+        self.assertEqual((len(view.lines), view.added), (3, {3}))
+        stale, = python_files_in_diff(self.DIFF, {"m.py": "something = 'else'\n"})
+        self.assertEqual(list(stale.lines), [3])
+
+    def test_files_come_from_the_head_commit_and_failures_are_left_out(self):
+        seen = []
+
+        def github(request):
+            seen.append(request)
+            if request.url.host == "api.github.com":
+                head = {"sha": "abc", "repo": {"full_name": "fork/demo", "private": False}}
+                return httpx.Response(200, json={"head": head})
+            return httpx.Response(200 if request.url.path.endswith("/m.py") else 404, text=self.FULL)
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(github)) as client:
+                return await fetch_sources(client, parse_pr_url(PR), ["m.py", "gone.py", "../x.py", "a.js"])
+
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "server-token"}):
+            self.assertEqual(asyncio.run(run()), {"m.py": self.FULL})
+        self.assertEqual(len(seen), 3)
+        self.assertIn("https://raw.githubusercontent.com/fork/demo/abc/m.py", [str(r.url) for r in seen])
+        self.assertFalse([r for r in seen[1:] if "authorization" in r.headers])
 
 
 class LimiterTests(unittest.TestCase):
