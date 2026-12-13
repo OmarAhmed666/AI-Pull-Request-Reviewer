@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/OmarAhmed666/AI-Pull-Request-Reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/OmarAhmed666/AI-Pull-Request-Reviewer/actions/workflows/ci.yml)
 
-A graduation project: paste a public GitHub pull request link and three AI reviewers (**security**, **performance** and
+A personal project: paste a public GitHub pull request link and three AI reviewers (**security**, **performance** and
 **code quality**) read the same changes at the same time. Their findings are shown side by side, each with the file,
 lines, quoted code, explanation and a suggested fix.
 
@@ -155,8 +155,8 @@ number.
 ### Read the numbers with care
 
 - The code checks were designed after looking at the mistakes on the first 49 cases, so **0.98 is optimistic**.
-- The test cases are small single-file Python files, written by the same author as the checks. They are not an
-  independent test.
+- The test cases are small single-file Python files, written by the same author as the checks. An AI assistant wrote
+  the expected issues and judged which reports were duplicates. They are not an independent test.
 
 ### Real pull requests
 
@@ -263,6 +263,6 @@ deploy. The app does not start without `LLM_MODEL`, and new variables apply only
 - Cloudflare's free Workers plan cannot run this app (its CPU and size limits are too small), and its container service
   is paid.
 - Review quality on large real projects has not been measured.
-- An independent test set, judged by someone other than the author, is needed.
+- An independent test set is needed, written and judged by people who did not build the code checks.
 - Free quota: about 500 model requests a day for this model (about 160 reviews), shared by everyone using the key.
 - AI reviews can be wrong or miss problems. "No issues found" does not mean the code is safe.
