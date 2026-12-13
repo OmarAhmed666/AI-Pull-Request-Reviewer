@@ -8,6 +8,17 @@ lines, quoted code, explanation and a suggested fix.
 
 Built with **Google ADK** and the **Gemini free tier**, on a budget of $0.
 
+## 🔗 Live demo: [pr-reviewer-multi-agents-system.vercel.app](https://pr-reviewer-multi-agents-system.vercel.app)
+
+To try it, paste this [demo pull request](https://github.com/OmarAhmed666/AI-Pull-Request-Reviewer/pull/3). Its bugs
+were planted on purpose:
+
+```
+https://github.com/OmarAhmed666/AI-Pull-Request-Reviewer/pull/3
+```
+
+The demo runs on a free AI quota. If a reviewer says the quota is used up, try again later.
+
 **Contents:** [The idea](#the-idea) · [Architecture](#architecture) · [Evaluation](#evaluation) ·
 [Tools and frameworks](#tools-and-frameworks) · [Run it](#run-it) · [Limits and next steps](#limits-and-next-steps)
 
@@ -54,8 +65,9 @@ flowchart LR
 1. **Fetch.** The link is validated and the diff is downloaded once. Private repositories are refused.
 2. **Prepare.** Lock, generated and binary files are skipped. Very large diffs are cut, and the page says so. Every line
    gets its number, so findings can point at the right place.
-3. **Hints.** Ruff, a static analysis tool, runs on the changed Python code. Its hints go to the performance and code
-   quality reviewers. The diff is parsed, never executed.
+3. **Hints.** The new version of each changed Python file is downloaded so that Ruff, a static analysis tool, can read
+   it whole. Its hints go to the performance and code quality reviewers. The reviewers still receive only the diff, and
+   the code is parsed, never executed.
 4. **Review.** ADK runs the three agents in parallel. Each has its own instructions, its own *skill* (review knowledge
    in a `SKILL.md` folder) and its own report schema.
 5. **Check.** Python keeps a finding only if the cited code can really hold that kind of problem. For example, a
@@ -174,8 +186,9 @@ So the scores above describe small test files. They should not be expected on la
 | Structured reports | Pydantic |
 | Static analysis | Ruff (Pylint was measured and dropped: no gain in recall, more false positives) |
 | Web service | FastAPI, Uvicorn, httpx |
-| Web page | plain HTML, CSS and JavaScript, no build step |
-| Packaging and checks | Docker, GitHub Actions, 58 offline tests with `unittest` |
+| Web page | plain HTML, CSS and JavaScript, no build step; Google Sans Flex font, served by the app |
+| Hosting | Vercel (free Hobby plan) |
+| Packaging and checks | Docker, GitHub Actions, 60 offline tests with `unittest` |
 | Development assistant | Claude Code |
 
 `ParallelAgent` is deprecated in ADK. It was chosen on purpose, pinned to one version and kept in its own module so it
@@ -226,6 +239,12 @@ docker run --rm -p 8000:8000 -e GOOGLE_API_KEY -e LLM_MODEL pr-reviewer
 | `MAX_CONCURRENT_REVIEWS` | no | default 2 |
 | `TRUSTED_PROXY_COUNT` | no | proxies in front of the service, default 0 |
 
+### Deploy on Vercel
+
+Import the repository on [vercel.com](https://vercel.com), choose the **FastAPI** preset (Vercel finds `app/main.py` by
+itself), add `GOOGLE_API_KEY`, `LLM_MODEL` and `TRUSTED_PROXY_COUNT=1` under **Settings → Environment Variables**, then
+deploy. The app does not start without `LLM_MODEL`, and new variables apply only after a redeploy.
+
 ## Safety
 
 - The diff is untrusted input: it is parsed, never executed, and shown on the page as plain text only, under a strict
@@ -238,9 +257,12 @@ docker run --rm -p 8000:8000 -e GOOGLE_API_KEY -e LLM_MODEL pr-reviewer
 
 ## Limits and next steps
 
-- **Not deployed yet.** The Docker image builds and starts in GitHub Actions. Cloudflare's free Workers plan cannot run
-  it (its CPU and size limits are too small for this app), and its container service is paid.
-- Review quality on large real projects needs full-file context.
+- On Vercel the usage limits are weak: each running copy of the app counts on its own. The Gemini quota itself is the
+  real limit.
+- Whether Ruff runs on Vercel has not been confirmed. Reviews work without it, but with no tool hints.
+- Cloudflare's free Workers plan cannot run this app (its CPU and size limits are too small), and its container service
+  is paid.
+- Review quality on large real projects has not been measured.
 - An independent test set, judged by someone other than the author, is needed.
 - Free quota: about 500 model requests a day for this model (about 160 reviews), shared by everyone using the key.
 - AI reviews can be wrong or miss problems. "No issues found" does not mean the code is safe.
